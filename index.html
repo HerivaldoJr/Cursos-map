@@ -51,7 +51,7 @@
     html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--map-bg); color: var(--text-dark); }
     #map { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; background: var(--map-bg); }
 
-    /* ==================== SIDEBAR FLUTUANTE ==================== */
+    /* ==================== SIDEBAR FLUTUANTE (PADRÃO MAPA CMI) ==================== */
     .sidebar {
       position: fixed; top: 14px; left: 14px; width: 396px; max-height: calc(100vh - 28px);
       z-index: 1000; background: var(--sidebar-bg); border-radius: 20px;
@@ -225,6 +225,49 @@
     }
     .fab-pill.fortaleza-back-btn.visible { display: inline-flex; }
 
+    /* ==================== PILLS RÁPIDOS DE STATUS (EXECUTADAS / ANDAMENTO / A INICIAR) ==================== */
+    .status-pills-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-bottom: 8px; }
+    .st-chip {
+      border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 8px;
+      padding: 5px 7px; font-size: 11px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; transition: all 0.15s ease;
+    }
+    .st-chip:hover { border-color: var(--primary); background: #eff6ff; }
+    .st-chip.st-full { grid-column: span 2; }
+    .st-chip span { background: #f1f5f9; color: #0f172a; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 800; }
+    .st-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .st-chip.active span { background: rgba(255,255,255,0.25); color: #fff; }
+    .st-chip.st-exec.active { background: #15803d; border-color: #15803d; }
+    .st-chip.st-and.active { background: #ea580c; border-color: #ea580c; }
+    .st-chip.st-ini.active { background: #1d4ed8; border-color: #1d4ed8; }
+    .st-chip.st-pen.active { background: #b45309; border-color: #b45309; }
+
+    /* ==================== RÓTULOS DE CIDADES (184) & SELOS 14 MACRORREGIÕES ==================== */
+    .city-name-wrap { background: transparent !important; border: none !important; pointer-events: none !important; }
+    .city-name-txt {
+      font-size: 8.2px; font-weight: 700; color: #334155; white-space: nowrap;
+      text-align: center; transform: translate(-50%, -50%);
+      text-shadow: -1px -1px 0 rgba(255,255,255,0.95), 1px -1px 0 rgba(255,255,255,0.95), -1px 1px 0 rgba(255,255,255,0.95), 1px 1px 0 rgba(255,255,255,0.95), 0 0 4px #fff;
+      letter-spacing: 0.1px;
+    }
+    .city-name-txt.active-city { font-size: 9px; font-weight: 900; color: #0b2545; }
+    .state-label.compact-num {
+      padding: 1px 6px !important; font-size: 10px !important;
+      transform: translate(12px, -13px); border-width: 1.4px;
+    }
+    .state-label.compact-num:hover { transform: translate(12px, -13px) scale(1.15); }
+    .macro-badge-wrap { background: transparent !important; border: none !important; z-index: 420 !important; }
+    .macro-badge-circle {
+      width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.93);
+      border: 2px solid #0f172a; color: #0f172a; font-size: 10px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28); cursor: pointer; transform: translate(-50%, -50%);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .macro-badge-circle:hover { transform: translate(-50%, -50%) scale(1.18); background: #0f172a; color: #fff; }
+    .macro-badge-circle.selected-macro { background: #ea580c; color: #fff; border-color: #fff; transform: translate(-50%, -50%) scale(1.22); }
+    .strat-legend.wide-legend { max-width: 340px; max-height: 54vh; overflow-y: auto; }
+
     /* ==================== INTERACTIVE STRATIFICATION LEGEND ==================== */
     .strat-legend {
       position: fixed; bottom: 18px; right: 16px; z-index: 1000;
@@ -354,6 +397,9 @@
     <button class="fab-pill fortaleza-back-btn" id="btnBackToCeara" onclick="switchLevel('ceara')" title="Retornar à visão dos 184 municípios do Ceará">
       <i class="fa-solid fa-arrow-left"></i> Voltar para Ceará (184)
     </button>
+    <button class="fab-pill" id="btnMacro14View" onclick="toggleMacro14QuickView()" title="Alternar visão oficial das 14 Regiões de Planejamento IPECE (01 a 14)">
+      <i class="fa-solid fa-map-pin text-success"></i> 14 Regiões IPECE
+    </button>
     <button class="fab-pill" style="background:#ecfdf5; color:#065f46; border-color:#a7f3d0;" onclick="document.getElementById('quickJsonInput').click()" title="Importar arquivo JSON próprio localmente (não envia para a internet)">
       <i class="fa-solid fa-file-import"></i> Importar JSON
     </button>
@@ -453,14 +499,26 @@
         </div>
       </div>
 
-      <!-- SELETOR DE EIXO DE ESTRATIFICAÇÃO COROPLÉTICA -->
+      <!-- SELETOR DE EIXO DE ESTRATIFICAÇÃO COROPLÉTICA & FILTROS DE STATUS -->
       <div class="ctrl-card">
         <div class="ctrl-title">
+          <span><i class="fa-solid fa-filter me-1 text-primary"></i> Filtro por Situação das Turmas</span>
+          <button class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:10.5px; font-weight:700;" onclick="resetAllFilters()">Limpar Tudo</button>
+        </div>
+        <div class="status-pills-grid" id="statusPillsGrid">
+          <button class="st-chip st-full active" data-st="" onclick="setQuickStatus('')">Todas as Turmas <span id="pillCntAll">79</span></button>
+          <button class="st-chip st-exec" data-st="CONCLUÍDA" onclick="setQuickStatus('CONCLUÍDA')">✅ Executadas <span id="pillCntExec">64</span></button>
+          <button class="st-chip st-and" data-st="ANDAMENTO" onclick="setQuickStatus('ANDAMENTO')">🔥 Em Andamento <span id="pillCntAnd">3</span></button>
+          <button class="st-chip st-ini" data-st="PREPARAÇÃO PRA INICIAR" onclick="setQuickStatus('PREPARAÇÃO PRA INICIAR')">⏳ Prev. a Iniciar <span id="pillCntIni">2</span></button>
+          <button class="st-chip st-pen" data-st="PENDENTE FICHAS / REMANEJADA" onclick="setQuickStatus('PENDENTE FICHAS / REMANEJADA')">📋 Pend. Fichas <span id="pillCntPen">10</span></button>
+        </div>
+
+        <div class="ctrl-title mt-2">
           <span><i class="fa-solid fa-layer-group me-1 text-primary"></i> Eixo de Estratificação (Polígonos)</span>
-          <button class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:10.5px; font-weight:700;" onclick="resetAllFilters()">Limpar Filtros</button>
         </div>
         <select id="metricSelect" class="form-select form-select-sm fw-bold mb-2" onchange="onMetricOrFilterChange()">
           <option value="turmas">📊 Densidade de Turmas (Estratos E1–E5)</option>
+          <option value="macro14">🗺️ 14 Macrorregiões IPECE (01–14 Divisão Oficial)</option>
           <option value="inscritos">👥 Volume de Alunos Inscritos</option>
           <option value="concludentes">🎓 Alunos Concludentes Certificados</option>
           <option value="taxa">📈 Taxa de Conclusão / Eficiência (%)</option>
@@ -473,12 +531,12 @@
 
         <div class="row g-1">
           <div class="col-6">
-            <select id="filterMacro" class="form-select form-select-sm" onchange="onMetricOrFilterChange()" title="Filtrar por Macrorregião Oficial Ratificada (IPECE)">
-              <option value="">Todas Macrorregiões (12)</option>
+            <select id="filterMacro" class="form-select form-select-sm" onchange="onMetricOrFilterChange()" title="Filtrar por uma das 14 Regiões de Planejamento IPECE">
+              <option value="">Todas 14 Macrorregiões</option>
             </select>
           </div>
           <div class="col-6">
-            <select id="filterStatus" class="form-select form-select-sm" onchange="onMetricOrFilterChange()" title="Filtrar por Status Ratificado">
+            <select id="filterStatus" class="form-select form-select-sm" onchange="setQuickStatus(this.value)" title="Filtrar por Status Ratificado">
               <option value="">Todos os Status</option>
             </select>
           </div>
@@ -492,14 +550,22 @@
           </div>
         </div>
 
-        <div class="d-flex justify-content-between align-items-center mt-2 pt-1 border-top" style="font-size:11px;">
+        <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center mt-2 pt-2 border-top" style="font-size:11px;">
           <div class="form-check form-switch mb-0">
-            <input class="form-check-input" type="checkbox" id="chkShowNumbers" checked onchange="renderBalloonLabels()">
-            <label class="form-check-label fw-bold text-secondary" for="chkShowNumbers">Balões (Números)</label>
+            <input class="form-check-input" type="checkbox" id="chkCityNames" checked onchange="renderCityNameLabels()">
+            <label class="form-check-label fw-bold text-dark" for="chkCityNames">Nomes das Cidades</label>
+          </div>
+          <div class="form-check form-switch mb-0" id="wrapMacroBorders">
+            <input class="form-check-input" type="checkbox" id="chkMacroBorders" checked onchange="renderMacro14Overlay()">
+            <label class="form-check-label fw-bold text-dark" for="chkMacroBorders">14 Macrorregiões</label>
           </div>
           <div class="form-check form-switch mb-0">
-            <input class="form-check-input" type="checkbox" id="chkShowNames" checked onchange="renderBalloonLabels()">
-            <label class="form-check-label fw-bold text-secondary" for="chkShowNames">Exibir Nomes</label>
+            <input class="form-check-input" type="checkbox" id="chkShowNumbers" checked onchange="renderBalloonLabels()">
+            <label class="form-check-label fw-bold text-secondary" for="chkShowNumbers">Balões (Nº)</label>
+          </div>
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="chkShowNames" onchange="renderBalloonLabels()">
+            <label class="form-check-label fw-bold text-secondary" for="chkShowNames">Nome no Balão</label>
           </div>
         </div>
       </div>
@@ -614,6 +680,9 @@
     let GEO = null;
     let map = null;
     let geojsonLayer = null;
+    let macroBordersLayer = null;
+    let macroBadgesLayer = null;
+    let cityNamesLayer = null;
     let labelsLayer = null;
     let passivoLayer = null;
 
@@ -663,6 +732,16 @@
 
     function getStrataDefinition(metric, level) {
       const pal = PALETTES[currentTheme] || PALETTES.classic;
+      if (metric === 'macro14') {
+        const list = (DATA && DATA.macrorregioes_14) ? DATA.macrorregioes_14 : [];
+        return list.map((mr, i) => ({
+          idx: i,
+          macroUpper: mr.nome_upper,
+          label: `${mr.codigo} — ${mr.nome}`,
+          color: mr.cor,
+          test: (v, rec) => rec && rec.macrorregiao === mr.nome_upper
+        }));
+      }
       if (metric === 'idh') {
         return [
           { idx: 0, label: 'E1 — IDH Muito Baixo (< 0.250)', color: '#991b1b', test: (v, rec) => rec && rec.idh != null && rec.idh < 0.25 },
@@ -777,7 +856,8 @@
       // ceara or remanejar
       Object.values(DATA.municipios).forEach(m => {
         agg[m.nome] = {
-          key: m.nome, nome: m.nome, sub: m.macrorregiao, macrorregiao: m.macrorregiao,
+          key: m.nome, nome: m.nome, sub: m.macro_label || m.macrorregiao, macrorregiao: m.macrorregiao,
+          macro_codigo: m.macro_codigo || '', macro_cor: m.macro_cor || '#f1f5f9',
           turmas: 0, concluidas: 0, ativas: 0, pendentes: 0, inscritos: 0, concludentes: 0, evadidos: 0, desistentes: 0,
           logistica: 0, taxa: 0, items: [], coord: [m.lat, m.lng]
         };
@@ -878,6 +958,9 @@
       });
 
       L.control.layers(baseLayers, {}, { position: 'bottomleft', collapsed: true }).addTo(map);
+      macroBordersLayer = L.layerGroup().addTo(map);
+      cityNamesLayer = L.layerGroup().addTo(map);
+      macroBadgesLayer = L.layerGroup().addTo(map);
       labelsLayer = L.layerGroup().addTo(map);
     }
 
@@ -893,24 +976,54 @@
       const backBtn = document.getElementById('btnBackToCeara');
       if (backBtn) backBtn.classList.toggle('visible', level === 'fortaleza');
 
-      // Show/hide Fortaleza IDH options
+      // Show/hide Fortaleza IDH options & 14 Macroregions toggle
       const isFt = level === 'fortaleza';
       document.getElementById('optMetricIdh').style.display = isFt ? 'block' : 'none';
       document.getElementById('optMetricPrioIdh').style.display = isFt ? 'block' : 'none';
+      document.getElementById('wrapMacroBorders').style.display = isFt ? 'none' : 'block';
+      document.getElementById('btnMacro14View').style.display = isFt ? 'none' : 'inline-flex';
+      if (isFt && currentMetric === 'macro14') {
+        document.getElementById('metricSelect').value = 'turmas';
+        currentMetric = 'turmas';
+      }
       if (!isFt && (currentMetric === 'idh' || currentMetric === 'prioridade_idh')) {
         document.getElementById('metricSelect').value = 'turmas';
         currentMetric = 'turmas';
       }
 
       if (level === 'ceara' || level === 'remanejar') {
+        document.getElementById('chkCityNames').checked = true;
         document.getElementById('chkShowNumbers').checked = true;
         document.getElementById('chkShowNames').checked = false;
       } else {
+        document.getElementById('chkCityNames').checked = true;
         document.getElementById('chkShowNumbers').checked = true;
-        document.getElementById('chkShowNames').checked = true;
+        document.getElementById('chkShowNames').checked = false;
       }
 
       renderAll(true);
+    }
+
+    function setQuickStatus(statusVal) {
+      document.getElementById('filterStatus').value = statusVal;
+      document.querySelectorAll('#statusPillsGrid .st-chip').forEach(btn => {
+        btn.classList.toggle('active', (btn.getAttribute('data-st') || '') === statusVal);
+      });
+      onMetricOrFilterChange();
+    }
+
+    function toggleMacro14QuickView() {
+      if (currentLevel === 'fortaleza') switchLevel('ceara');
+      if (currentMetric === 'macro14') {
+        document.getElementById('metricSelect').value = 'turmas';
+        currentMetric = 'turmas';
+      } else {
+        document.getElementById('metricSelect').value = 'macro14';
+        currentMetric = 'macro14';
+        document.getElementById('chkMacroBorders').checked = true;
+      }
+      activeStratumIdx = null;
+      renderAll(false);
     }
 
     function fitCurrentLevel(animate = true) {
@@ -936,6 +1049,10 @@
 
     function onMetricOrFilterChange() {
       currentMetric = document.getElementById('metricSelect').value;
+      const mBtn = document.getElementById('btnMacro14View');
+      if (mBtn) {
+        mBtn.classList.toggle('primary-pill', currentMetric === 'macro14');
+      }
       activeStratumIdx = null;
       renderAll(false);
     }
@@ -946,6 +1063,11 @@
       document.getElementById('filterCurso').value = '';
       document.getElementById('filterSearch').value = '';
       document.getElementById('metricSelect').value = 'turmas';
+      document.querySelectorAll('#statusPillsGrid .st-chip').forEach(btn => {
+        btn.classList.toggle('active', (btn.getAttribute('data-st') || '') === '');
+      });
+      const mBtn = document.getElementById('btnMacro14View');
+      if (mBtn) mBtn.classList.remove('primary-pill');
       currentMetric = 'turmas';
       activeStratumIdx = null;
       coverageSplit = 'active';
@@ -982,6 +1104,26 @@
       _lastAgg = agg;
       _lastStrata = strata;
 
+      // Atualiza contadores das pílulas de status ignorando apenas o filtro de status (para mostrar totais disponíveis no recorte)
+      const fMacroNow = document.getElementById('filterMacro').value;
+      const fCursoNow = document.getElementById('filterCurso').value;
+      const qNow = normKey(document.getElementById('filterSearch').value);
+      const basePool = DATA.turmas.filter(t => {
+        if (currentLevel === 'fortaleza' && normKey(t.municipio) !== 'FORTALEZA') return false;
+        if (fMacroNow && t.macrorregiao !== fMacroNow) return false;
+        if (fCursoNow && t.curso !== fCursoNow) return false;
+        if (qNow) {
+          const hay = normKey(`${t.municipio} ${t.bairro_fortaleza} ${t.curso} ${t.codigo} ${t.id_turma} ${t.cozinha_ug} ${t.local} ${t.instrutor} ${t.endereco}`);
+          if (!hay.includes(qNow)) return false;
+        }
+        return true;
+      });
+      document.getElementById('pillCntAll').textContent = basePool.length;
+      document.getElementById('pillCntExec').textContent = basePool.filter(t => t.status === 'CONCLUÍDA').length;
+      document.getElementById('pillCntAnd').textContent = basePool.filter(t => t.status === 'ANDAMENTO').length;
+      document.getElementById('pillCntIni').textContent = basePool.filter(t => t.status === 'PREPARAÇÃO PRA INICIAR').length;
+      document.getElementById('pillCntPen').textContent = basePool.filter(t => t.status.includes('PENDENTE')).length;
+
       // Count items per stratum
       const stratumCounts = {};
       strata.forEach(s => { stratumCounts[s.idx] = 0; });
@@ -990,7 +1132,11 @@
         const st = findStratum(val, rec, strata);
         rec._val = val;
         rec._stratum = st;
-        stratumCounts[st.idx] = (stratumCounts[st.idx] || 0) + 1;
+        if (currentMetric === 'macro14') {
+          stratumCounts[st.idx] = (stratumCounts[st.idx] || 0) + (rec.turmas || 0);
+        } else {
+          stratumCounts[st.idx] = (stratumCounts[st.idx] || 0) + 1;
+        }
       });
 
       // Draw Choropleth GeoJSON Polygons
@@ -1004,14 +1150,14 @@
           const rec = agg[key];
           const st = rec ? rec._stratum : strata[strata.length - 1];
           const isolatedOut = (activeStratumIdx !== null && st.idx !== activeStratumIdx);
-          const isZero = !rec || (currentMetric !== 'idh' && currentMetric !== 'prioridade_idh' && rec._val <= 0);
+          const isZero = !rec || (currentMetric !== 'idh' && currentMetric !== 'prioridade_idh' && currentMetric !== 'macro14' && rec._val <= 0);
           const isFtInCeara = (currentLevel === 'ceara' && normKey(key) === 'FORTALEZA');
           return {
             fillColor: st.color,
-            weight: isFtInCeara ? 2.4 : (rec && rec.turmas > 0 ? 1.5 : 0.7),
+            weight: isFtInCeara ? 2.4 : (rec && rec.turmas > 0 ? 1.4 : 0.7),
             opacity: isolatedOut ? 0.2 : 1,
-            color: isFtInCeara ? '#ea580c' : (rec && rec.turmas > 0 ? '#1e3a8a' : '#94a3b8'),
-            fillOpacity: isolatedOut ? 0.08 : (isZero ? 0.38 : baseOpacity)
+            color: isFtInCeara ? '#ea580c' : (currentMetric === 'macro14' ? '#475569' : (rec && rec.turmas > 0 ? '#1e3a8a' : '#94a3b8')),
+            fillOpacity: isolatedOut ? 0.08 : (currentMetric === 'macro14' ? (rec && rec.turmas > 0 ? 0.90 : 0.62) : (isZero ? 0.38 : baseOpacity))
           };
         },
         onEachFeature: function(feat, layer) {
@@ -1080,8 +1226,76 @@
       updateKPIsAndStats(agg, filteredTurmas);
       renderStratLegend(strata, stratumCounts);
       renderTerritoryTable(agg, strata);
+      renderMacro14Overlay();
+      renderCityNameLabels();
       renderBalloonLabels();
       updatePresentationCard(agg, filteredTurmas);
+    }
+
+    // ==================== CONTORNOS & SELOS DAS 14 MACRORREGIÕES IPECE ====================
+    function renderMacro14Overlay() {
+      if (!macroBordersLayer || !macroBadgesLayer) return;
+      macroBordersLayer.clearLayers();
+      macroBadgesLayer.clearLayers();
+
+      const showMacro = document.getElementById('chkMacroBorders').checked && currentLevel !== 'fortaleza';
+      if (!showMacro || !GEO || !GEO.macrorregioes14) return;
+
+      const selectedMacro = document.getElementById('filterMacro').value;
+
+      const bordersGeo = L.geoJSON(GEO.macrorregioes14, {
+        interactive: false,
+        style: function(feat) {
+          const isSel = selectedMacro && normKey(feat.properties.nome) === normKey(selectedMacro);
+          return {
+            color: isSel ? '#ea580c' : '#0f172a',
+            weight: isSel ? 3.4 : (currentMetric === 'macro14' ? 2.3 : 1.8),
+            opacity: isSel ? 1 : 0.72,
+            dashArray: currentMetric === 'macro14' ? null : '5, 3'
+          };
+        }
+      });
+      macroBordersLayer.addLayer(bordersGeo);
+
+      (DATA.macrorregioes_14 || []).forEach(mr => {
+        if (!mr.center || mr.center.length < 2) return;
+        const isSel = selectedMacro && normKey(mr.nome) === normKey(selectedMacro);
+        const icon = L.divIcon({
+          className: 'macro-badge-wrap',
+          html: `<div class="macro-badge-circle ${isSel ? 'selected-macro' : ''}" title="${esc(mr.label)} · ${mr.turmas} turmas em ${mr.municipios_ativos}/${mr.municipios_total} municípios (Clique para filtrar)">${esc(mr.codigo)}</div>`,
+          iconSize: [24, 24]
+        });
+        const mk = L.marker(mr.center, { icon });
+        mk.on('click', function(ev) {
+          L.DomEvent.stopPropagation(ev);
+          const curM = document.getElementById('filterMacro').value;
+          document.getElementById('filterMacro').value = (curM === mr.nome_upper) ? '' : mr.nome_upper;
+          onMetricOrFilterChange();
+          showToast(document.getElementById('filterMacro').value ? `Macrorregião filtrada: ${mr.label}` : 'Exibindo todas as 14 Macrorregiões.');
+        });
+        macroBadgesLayer.addLayer(mk);
+      });
+    }
+
+    // ==================== NOMES DAS CIDADES VISÍVEIS NO MAPA (184 / 121) ====================
+    function renderCityNameLabels() {
+      if (!cityNamesLayer) return;
+      cityNamesLayer.clearLayers();
+      if (!document.getElementById('chkCityNames').checked) return;
+
+      Object.values(_lastAgg).forEach(rec => {
+        if (!rec.coord || rec.coord.length < 2) return;
+        if (activeStratumIdx !== null && rec._stratum && rec._stratum.idx !== activeStratumIdx) return;
+        const isAct = rec.turmas > 0;
+        // Em Fortaleza sem filtro, mostra nomes dos bairros ativos ou todos se zoom/chk ativo
+        const icon = L.divIcon({
+          className: 'city-name-wrap',
+          html: `<div class="city-name-txt ${isAct ? 'active-city' : ''}">${esc(rec.nome)}</div>`,
+          iconSize: null
+        });
+        const mk = L.marker(rec.coord, { icon, interactive: false });
+        cityNamesLayer.addLayer(mk);
+      });
     }
 
     // ==================== BALÕES ARRASTÁVEIS (.state-label) ====================
@@ -1103,6 +1317,8 @@
 
         const numTxt = formatMetricShort(rec._val, currentMetric);
         const isFtInCeara = (currentLevel === 'ceara' && normKey(rec.key) === 'FORTALEZA');
+        const cityNamesOn = document.getElementById('chkCityNames').checked;
+        const compactNumOnly = cityNamesOn && !showNames;
         const parts = [];
         if (showNames) parts.push(`<span>${esc(rec.nome)}</span>`);
         if (showNums) parts.push(`<span class="lbl-num">${esc(numTxt)}</span>`);
@@ -1110,7 +1326,7 @@
 
         const icon = L.divIcon({
           className: 'state-label-wrap',
-          html: `<div class="state-label ${isFtInCeara ? 'ce-highlight' : ''}" title="${isFtInCeara ? 'Duplo clique ou clique em ⤢ para expandir os 121 Bairros de Fortaleza (1 clique abre o dossiê)' : 'Arraste para reposicionar ou clique para abrir o dossiê de ' + esc(rec.nome)}">${parts.join('')}</div>`,
+          html: `<div class="state-label ${isFtInCeara ? 'ce-highlight' : ''} ${compactNumOnly ? 'compact-num' : ''}" title="${isFtInCeara ? 'Duplo clique ou clique em ⤢ para expandir os 121 Bairros de Fortaleza (1 clique abre o dossiê)' : 'Arraste para reposicionar ou clique para abrir o dossiê de ' + esc(rec.nome)}">${parts.join('')}</div>`,
           iconSize: null
         });
 
@@ -1226,6 +1442,7 @@
     function renderStratLegend(strata, counts) {
       const titles = {
         turmas: 'Densidade de Turmas (E1–E5)',
+        macro14: '14 Regiões de Planejamento IPECE',
         inscritos: 'Alunos Inscritos por Polo',
         concludentes: 'Concludentes Certificados',
         taxa: 'Taxa de Conclusão (%)',
@@ -1237,6 +1454,7 @@
       };
       document.getElementById('legendTitle').textContent = titles[currentMetric] || 'Estratificação Territorial';
       document.getElementById('btnClearStratum').style.display = activeStratumIdx !== null ? 'inline' : 'none';
+      document.getElementById('stratLegend').classList.toggle('wide-legend', currentMetric === 'macro14');
 
       document.getElementById('legendItems').innerHTML = strata.map(s => {
         const isAct = activeStratumIdx === s.idx;
@@ -1684,7 +1902,7 @@
       DATA = JSON.parse(JSON.stringify(DEFAULT_DEMO_DATA));
       DATA.is_demo = true;
       populateFilters();
-      renderAll(true);
+      switchLevel('ceara');
       closeAuditModal();
       showToast('Modo Demonstração Pública restaurado.');
     }
@@ -1700,9 +1918,15 @@
           sel.appendChild(o);
         });
       };
-      const uniqueMacros = [...new Set(DATA.turmas.map(t => t.macrorregiao).filter(Boolean))].length;
+      const selMacro = document.getElementById('filterMacro');
+      selMacro.innerHTML = `<option value="">Todas 14 Macrorregiões (${DATA.metadata.macrorregioes_ativas || 14} ativas)</option>`;
+      (DATA.macrorregioes_14 || []).forEach(mr => {
+        const o = document.createElement('option');
+        o.value = mr.nome_upper;
+        o.textContent = `${mr.codigo} — ${mr.nome} (${mr.turmas})`;
+        selMacro.appendChild(o);
+      });
       const uniqueCursos = [...new Set(DATA.turmas.map(t => t.curso).filter(Boolean))].length;
-      fill('filterMacro', DATA.turmas.map(t => t.macrorregiao), `Todas Macrorregiões (${uniqueMacros})`);
       fill('filterStatus', DATA.turmas.map(t => t.status), 'Todos os Status');
       fill('filterCurso', DATA.turmas.map(t => t.curso), `Todos os Cursos (${uniqueCursos})`);
 
@@ -1722,7 +1946,6 @@
       document.body.className = 'theme-' + currentTheme;
       initLeafletMap();
 
-      // Load mocked demo data by default (works on GitHub Pages AND local file://)
       if (window.IMH_QR_DATA) {
         DATA = window.IMH_QR_DATA;
       } else {

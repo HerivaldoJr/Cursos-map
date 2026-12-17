@@ -1,6 +1,6 @@
-# 🗺️ Mapa Estratificado — Qualificação e Renda (Edição Pública GitHub Pages)
+# 🗺️ Mapa Estratificado — Qualificação e Renda (Edição Pública GitHub Pages v2.2)
 
-Versão pública e aberta (**sem senha**, **sem backend** e com **dados demonstrativos mockados**) pronta para publicação direta no **GitHub Pages**, com importador local de arquivos `.json` caso deseje visualizar sua base real somente na memória do seu navegador.
+Versão pública e aberta (**sem senha**, **sem backend** e com **dados demonstrativos mockados**) pronta para publicação direta no **GitHub Pages**, já atualizada com os **filtros rápidos por situação**, **184 nomes dos municípios visíveis**, **14 Regiões de Planejamento IPECE (`01` a `14`)** e **expansão dinâmica de Fortaleza (121 bairros)** — além do importador local de arquivos `.json` caso deseje visualizar sua base real somente na memória do seu navegador.
 
 ---
 
