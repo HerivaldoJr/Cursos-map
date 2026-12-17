@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>IMH — Mapa Estratificado · Qualificação e Renda (Edição Pública GitHub)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+  <style>
+    :root {
+      --primary: #0b4a8c;
+      --primary-dark: #072c54;
+      --accent: #f97316;
+      --emerald: #0d9488;
+      --sidebar-bg: rgba(255, 255, 255, 0.97);
+      --map-bg: #e9eff5;
+      --text-dark: #0f172a;
+      --text-muted: #64748b;
+      --label-bg: rgba(255, 255, 255, 0.95);
+      --label-border: #0b4a8c;
+      --label-text: #072c54;
+      --label-size: 11.5px;
+      --label-padding: 3px 8px;
+      --poly-opacity: 0.78;
+    }
+    body.theme-emerald {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --label-border: #0f766e;
+      --label-text: #134e4a;
+    }
+    body.theme-amber {
+      --primary: #b45309;
+      --primary-dark: #78350f;
+      --label-border: #b45309;
+      --label-text: #78350f;
+    }
+    body.theme-night {
+      --primary: #2563eb;
+      --primary-dark: #1e3a8a;
+      --map-bg: #0b1220;
+      --label-bg: rgba(15, 23, 42, 0.93);
+      --label-border: #38bdf8;
+      --label-text: #f8fafc;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--map-bg); color: var(--text-dark); }
+    #map { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; background: var(--map-bg); }
+
+    /* ==================== SIDEBAR FLUTUANTE ==================== */
+    .sidebar {
+      position: fixed; top: 14px; left: 14px; width: 396px; max-height: calc(100vh - 28px);
+      z-index: 1000; background: var(--sidebar-bg); border-radius: 20px;
+      box-shadow: 0 14px 38px rgba(15, 23, 42, 0.22); border: 1px solid rgba(226, 232, 240, 0.95);
+      display: flex; flex-direction: column; overflow: hidden;
+      backdrop-filter: blur(12px); transition: transform 0.35s cubic-bezier(.4,0,.2,1), opacity 0.3s ease;
+    }
+    body.presentation-active .sidebar { transform: translateX(-430px); opacity: 0; pointer-events: none; }
+
+    .sidebar-header {
+      padding: 14px 16px 12px;
+      background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
+      color: #fff; position: relative;
+    }
+    .header-brand { display: flex; align-items: center; gap: 10px; padding-right: 72px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 11px; background: rgba(255,255,255,0.16);
+      display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fbbf24; flex-shrink: 0;
+    }
+    .header-actions {
+      position: absolute; top: 12px; right: 12px; display: flex; gap: 6px;
+    }
+    .hdr-btn {
+      width: 31px; height: 31px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.12); color: #fff; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.2s ease; font-size: 13px;
+    }
+    .hdr-btn:hover { background: rgba(255,255,255,0.28); transform: translateY(-1px); }
+
+    .ratified-ribbon {
+      margin-top: 9px; display: flex; align-items: center; justify-content: space-between;
+      background: rgba(255,255,255,0.12); border-radius: 9px; padding: 5px 10px; font-size: 11px;
+    }
+    .ratified-ribbon .pill-ok {
+      background: #10b981; color: #fff; font-weight: 800; padding: 1px 7px; border-radius: 999px; font-size: 10px;
+    }
+
+    /* NAV LEVELS */
+    .nav-map-levels {
+      display: flex; gap: 4px; background: #f1f5f9; padding: 5px; border-radius: 12px; margin: 10px 14px 6px;
+    }
+    .nav-map-levels button {
+      flex: 1; border: none; background: transparent; padding: 7px 5px; border-radius: 8px;
+      font-size: 11px; font-weight: 800; color: #475569; cursor: pointer; transition: all 0.22s ease;
+      white-space: nowrap;
+    }
+    .nav-map-levels button:hover { color: var(--primary); background: rgba(255,255,255,0.6); }
+    .nav-map-levels button.active {
+      background: #fff; color: var(--primary); box-shadow: 0 2px 8px rgba(15,23,42,0.12); transform: scale(1.02);
+    }
+    .nav-map-levels button.btn-reset-zoom { flex: 0 0 32px; color: var(--primary); }
+
+    .sidebar-content { padding: 4px 14px 16px; overflow-y: auto; flex: 1; }
+    .sidebar-content::-webkit-scrollbar { width: 6px; }
+    .sidebar-content::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+    /* HERO COUNTER */
+    .total-counter {
+      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+      border: 1px solid #dbeafe; border-left: 4px solid var(--primary);
+      border-radius: 14px; padding: 11px 13px; margin-top: 6px;
+    }
+    .total-label { font-size: 10.5px; font-weight: 800; text-transform: uppercase; color: #475569; letter-spacing: 0.4px; }
+    .total-value { font-size: 26px; font-weight: 900; color: var(--primary-dark); line-height: 1.15; margin: 2px 0; }
+    .total-sub { font-size: 11.5px; color: #475569; font-weight: 600; }
+
+    .mini-kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+    .mini-kpi {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px 7px; text-align: center;
+    }
+    .mini-kpi .mk-v { font-size: 14px; font-weight: 800; line-height: 1.1; }
+    .mini-kpi .mk-l { font-size: 9.5px; color: #64748b; font-weight: 700; text-transform: uppercase; margin-top: 2px; }
+
+    /* CONTROLS BOX */
+    .ctrl-card {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 13px; padding: 10px 11px; margin-top: 10px;
+    }
+    .ctrl-title {
+      font-size: 10.5px; font-weight: 800; text-transform: uppercase; color: #334155;
+      letter-spacing: 0.4px; margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .ctrl-card select, .ctrl-card input { font-size: 12px; border-radius: 8px; }
+
+    /* STATISTICAL STRATIFICATION PANEL */
+    .stat-box {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+      color: #fff; border-radius: 14px; padding: 12px; margin-top: 10px;
+    }
+    .stat-box-hdr {
+      font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; color: #93c5fd;
+    }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .stat-cell { background: rgba(255,255,255,0.09); border-radius: 8px; padding: 6px 7px; text-align: center; }
+    .stat-cell .sc-l { font-size: 9.5px; color: #cbd5e1; text-transform: uppercase; }
+    .stat-cell .sc-v { font-size: 13.5px; font-weight: 800; color: #fff; }
+    .rank-block { margin-top: 9px; background: rgba(255,255,255,0.06); border-radius: 9px; padding: 8px 9px; }
+    .rank-hdr { font-size: 10px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; margin-bottom: 5px; color: #fde047; }
+    .rank-row {
+      display: flex; align-items: center; justify-content: space-between; font-size: 11.5px;
+      padding: 3px 4px; border-radius: 5px; cursor: pointer;
+    }
+    .rank-row:hover { background: rgba(255,255,255,0.12); }
+    .rank-pos { font-weight: 800; color: #93c5fd; width: 22px; }
+    .rank-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-val { font-weight: 800; color: #fff; margin-left: 6px; }
+
+    /* TERRITORY TABLE */
+    .filter-Split-bar { display: flex; gap: 5px; margin-bottom: 8px; }
+    .filter-Split-bar button {
+      flex: 1; border-radius: 7px; padding: 5px 6px; font-size: 10.5px; font-weight: 800; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #334155;
+    }
+    .filter-Split-bar button.active-ok { background: #0f766e; color: #fff; border-color: #0f766e; }
+    .filter-Split-bar button.active-gap { background: #b91c1c; color: #fff; border-color: #b91c1c; }
+    .filter-Split-bar button.active-all { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .stats-table { width: 100%; font-size: 12px; border-collapse: collapse; }
+    .stats-table th {
+      color: #64748b; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px;
+      padding: 6px 4px; border-bottom: 2px solid #e2e8f0; position: sticky; top: 0; background: #f8fafc;
+    }
+    .stats-table td { padding: 7px 4px; border-bottom: 1px solid #eef2f7; vertical-align: middle; }
+    .stats-table tr.loc-tr { cursor: pointer; transition: background 0.15s; }
+    .stats-table tr.loc-tr:hover { background: #eff6ff; }
+    .estrato-dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 5px; }
+
+    /* ==================== FLOATING DRAGGABLE BALLOONS (.state-label) ==================== */
+    .state-label-wrap { background: transparent !important; border: none !important; }
+    .state-label {
+      background: var(--label-bg);
+      border: 1.6px solid var(--label-border);
+      color: var(--label-text);
+      font-size: var(--label-size);
+      padding: var(--label-padding);
+      border-radius: 999px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.22);
+      cursor: grab;
+      user-select: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .state-label:hover { transform: scale(1.09); z-index: 900 !important; box-shadow: 0 6px 16px rgba(15,23,42,0.32); }
+    .state-label:active { cursor: grabbing; }
+    .state-label .lbl-num {
+      background: var(--primary); color: #fff; border-radius: 999px; padding: 0 6px; font-size: 0.92em;
+    }
+    .state-label.ce-highlight {
+      border-color: #f97316; background: #fff7ed; color: #9a3412; animation: pulseCe 2.1s infinite;
+    }
+    .state-label.ce-highlight .lbl-num { background: #ea580c; }
+    .state-label .lbl-expand {
+      background: #0b4a8c; color: #fff; border-radius: 999px; width: 18px; height: 18px;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 9.5px;
+      margin-left: 2px; transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .state-label .lbl-expand:hover { background: #ea580c; transform: scale(1.18); }
+    @keyframes pulseCe {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.55); }
+      60% { box-shadow: 0 0 0 11px rgba(249, 115, 22, 0); }
+    }
+    .leaflet-overlay-pane svg path {
+      transition: fill 0.25s ease, fill-opacity 0.25s ease, stroke-width 0.15s ease;
+    }
+    .fab-pill.fortaleza-back-btn {
+      background: #fff7ed !important; color: #9a3412 !important; border-color: #fdba74 !important;
+      font-weight: 800 !important; display: none;
+    }
+    .fab-pill.fortaleza-back-btn.visible { display: inline-flex; }
+
+    /* ==================== INTERACTIVE STRATIFICATION LEGEND ==================== */
+    .strat-legend {
+      position: fixed; bottom: 18px; right: 16px; z-index: 1000;
+      background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px);
+      border-radius: 16px; padding: 12px 14px; min-width: 248px; max-width: 295px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.2); border: 1px solid #e2e8f0;
+    }
+    .strat-legend h6 {
+      margin: 0 0 4px; font-size: 11.5px; font-weight: 800; text-transform: uppercase;
+      color: var(--primary-dark); display: flex; align-items: center; justify-content: space-between;
+    }
+    .strat-legend .leg-sub { font-size: 10px; color: #64748b; margin-bottom: 7px; }
+    .leg-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 4px 6px; border-radius: 7px; font-size: 11.5px; cursor: pointer; transition: all 0.15s;
+    }
+    .leg-item:hover { background: #f1f5f9; }
+    .leg-item.active-stratum { background: #dbeafe; font-weight: 800; outline: 1.5px solid var(--primary); }
+    .leg-item.dimmed { opacity: 0.42; }
+    .leg-swatch { width: 15px; height: 15px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.18); flex-shrink: 0; }
+    .leg-count { font-size: 10.5px; font-weight: 800; color: #475569; background: #f1f5f9; padding: 1px 6px; border-radius: 999px; }
+
+    /* ==================== TOP-RIGHT FLOATING ACTION BAR ==================== */
+    .top-floating-bar {
+      position: fixed; top: 14px; right: 16px; z-index: 1000;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .fab-pill {
+      background: rgba(255,255,255,0.96); border: 1px solid #dbe2ea; color: #0f172a;
+      border-radius: 999px; padding: 7px 13px; font-size: 12px; font-weight: 700;
+      box-shadow: 0 6px 18px rgba(15,23,42,0.14); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .fab-pill:hover { transform: translateY(-1px); background: #fff; border-color: var(--primary); color: var(--primary); }
+    .fab-pill.primary-pill { background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: #fff; border: none; }
+    .fab-pill.warn-pill { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    .fab-pill.active-tour { background: #dc2626; color: #fff; border-color: #dc2626; }
+
+    /* ==================== PRESENTATION CARD ==================== */
+    .pres-card {
+      position: fixed; top: 64px; left: 20px; z-index: 1001; width: 350px;
+      background: rgba(15, 23, 42, 0.93); color: #fff; border-radius: 18px; padding: 18px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15);
+      display: none; backdrop-filter: blur(12px);
+    }
+    body.presentation-active .pres-card { display: block; }
+    .tour-progress { height: 4px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin-top: 12px; }
+    .tour-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #f97316); transition: width 0.2s linear; }
+
+    /* ==================== DETAILS DRAWER (DOSSIÊ RATIFICADO DO TERRITÓRIO) ==================== */
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.38); z-index: 1999; display: none;
+    }
+    .details-drawer {
+      position: fixed; top: 14px; right: 14px; bottom: 14px; width: 510px; max-width: calc(100vw - 28px);
+      z-index: 2000; background: #fff; border-radius: 20px; box-shadow: 0 24px 60px rgba(15,23,42,0.35);
+      display: none; flex-direction: column; overflow: hidden; border: 1px solid #cbd5e1;
+    }
+    .details-drawer.open { display: flex; }
+    .drawer-hdr {
+      padding: 16px 18px; background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: #fff;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    }
+    .drawer-body { padding: 14px 16px; overflow-y: auto; flex: 1; background: #f8fafc; }
+    .turma-dossier {
+      background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid var(--primary);
+      border-radius: 12px; padding: 12px 13px; margin-bottom: 10px; box-shadow: 0 2px 6px rgba(15,23,42,0.04);
+    }
+    .turma-dossier.st-andamento { border-left-color: #f97316; }
+    .turma-dossier.st-preparacao { border-left-color: #2563eb; }
+    .turma-dossier.st-pendente { border-left-color: #eab308; }
+    .turma-dossier.st-concluida { border-left-color: #10b981; }
+
+    .st-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase;
+    }
+    .sp-concluida { background: #dcfce7; color: #166534; }
+    .sp-andamento { background: #ffedd5; color: #9a3412; }
+    .sp-preparacao { background: #dbeafe; color: #1e40af; }
+    .sp-pendente { background: #fef9c3; color: #854d0e; }
+
+    .rat-alert {
+      background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+      border-radius: 8px; padding: 6px 9px; font-size: 11px; margin-top: 7px;
+    }
+    .log-alert {
+      background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+      border-radius: 8px; padding: 5px 9px; font-size: 11px; margin-top: 5px; font-weight: 600;
+    }
+
+    /* ==================== ADMIN & AUDIT MODAL ==================== */
+    .admin-modal {
+      position: fixed; top: 60px; right: 16px; width: 470px; max-width: calc(100vw - 32px);
+      max-height: calc(100vh - 80px); z-index: 2100; background: #fff; border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(15,23,42,0.35); border: 1px solid #cbd5e1;
+      display: none; flex-direction: column; overflow: hidden;
+    }
+    .admin-modal.open { display: flex; }
+    .admin-hdr {
+      padding: 13px 16px; background: #0f172a; color: #fff;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .admin-body { padding: 14px 16px; overflow-y: auto; flex: 1; font-size: 12.5px; }
+
+    /* TOAST */
+    .toast-msg {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+      z-index: 9800; background: #0f172a; color: #fff; padding: 9px 18px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+      display: none; align-items: center; gap: 8px;
+    }
+
+    @media (max-width: 900px) {
+      .sidebar { width: calc(100vw - 24px); max-height: 46vh; top: auto; bottom: 10px; left: 12px; }
+      .strat-legend { display: none; }
+    }
+  </style>
+</head>
+<body class="theme-classic">
+
+  <!-- ==================== 1. MAPA LEAFLET COROPLÉTICO (ABERTO SEM SENHA — GITHUB PAGES) ==================== -->
+  <div id="map"></div>
+  <input type="file" id="quickJsonInput" accept=".json,application/json" style="display:none" onchange="importCustomJSON(this.files)">
+
+  <!-- ==================== 2. BARRA SUPERIOR DIREITA (AÇÕES RÁPIDAS & IMPORTADOR JSON) ==================== -->
+  <div class="top-floating-bar">
+    <button class="fab-pill fortaleza-back-btn" id="btnBackToCeara" onclick="switchLevel('ceara')" title="Retornar à visão dos 184 municípios do Ceará">
+      <i class="fa-solid fa-arrow-left"></i> Voltar para Ceará (184)
+    </button>
+    <button class="fab-pill" style="background:#ecfdf5; color:#065f46; border-color:#a7f3d0;" onclick="document.getElementById('quickJsonInput').click()" title="Importar arquivo JSON próprio localmente (não envia para a internet)">
+      <i class="fa-solid fa-file-import"></i> Importar JSON
+    </button>
+    <button class="fab-pill" id="btnRestoreDemo" style="display:none; background:#eff6ff; color:#1e40af; border-color:#bfdbfe;" onclick="restoreDemoData()" title="Voltar para a base demonstrativa padrão">
+      <i class="fa-solid fa-rotate-left"></i> Voltar Demo
+    </button>
+    <button class="fab-pill warn-pill" onclick="openAuditModal('ratificacao')" title="Ver consistência e resumo da base carregada">
+      <i class="fa-solid fa-clipboard-check"></i> Consistência (<span id="topRatCount">0</span>)
+    </button>
+    <button class="fab-pill" onclick="togglePresentationMode()" id="btnPresMode">
+      <i class="fa-solid fa-tv"></i> Apresentação
+    </button>
+    <button class="fab-pill" onclick="toggleAutoTour()" id="btnAutoTour">
+      <i class="fa-solid fa-play"></i> Tour Zoom
+    </button>
+    <button class="fab-pill primary-pill" onclick="openAuditModal('estilo')">
+      <i class="fa-solid fa-sliders"></i> Config &amp; JSON
+    </button>
+  </div>
+
+  <!-- ==================== 4. CARD MODO APRESENTAÇÃO ==================== -->
+  <div class="pres-card" id="presCard">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span style="background:#f97316; color:#fff; font-size:10px; font-weight:800; padding:2px 9px; border-radius:999px;">TERMO 02/2025 · IMH</span>
+      <button class="btn btn-sm btn-outline-light py-0 px-2" style="font-size:11px;" onclick="togglePresentationMode()">Sair</button>
+    </div>
+    <h5 id="presTitle" style="font-weight:900; margin:0 0 4px;">Ceará — 184 Municípios</h5>
+    <div id="presSub" style="font-size:12px; color:#93c5fd; margin-bottom:12px;">Ceará Sem Fome + Qualificação e Renda</div>
+    <div class="row g-2 text-center">
+      <div class="col-4"><div style="background:rgba(255,255,255,0.08); border-radius:10px; padding:8px;"><div style="font-size:18px; font-weight:900;" id="presTurmas">79</div><div style="font-size:9.5px; color:#cbd5e1;">TURMAS</div></div></div>
+      <div class="col-4"><div style="background:rgba(255,255,255,0.08); border-radius:10px; padding:8px;"><div style="font-size:18px; font-weight:900; color:#4ade80;" id="presConcl">1.141</div><div style="font-size:9.5px; color:#cbd5e1;">CONCLUDENTES</div></div></div>
+      <div class="col-4"><div style="background:rgba(255,255,255,0.08); border-radius:10px; padding:8px;"><div style="font-size:18px; font-weight:900; color:#fbbf24;" id="presTaxa">85,2%</div><div style="font-size:9.5px; color:#cbd5e1;">CONCLUSÃO</div></div></div>
+    </div>
+    <div class="d-flex gap-2 mt-3">
+      <button class="btn btn-sm btn-warning flex-fill fw-bold" onclick="switchLevel('ceara')">Ceará (184)</button>
+      <button class="btn btn-sm btn-info flex-fill fw-bold" onclick="switchLevel('fortaleza')">Fortaleza (121)</button>
+    </div>
+    <div class="tour-progress"><div class="tour-progress-bar" id="tourBar"></div></div>
+  </div>
+
+  <!-- ==================== 5. SIDEBAR PRINCIPAL (ESTRATIFICAÇÃO & CONTROLES) ==================== -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="header-brand">
+        <div class="brand-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+        <div>
+          <div style="font-size:10.5px; text-transform:uppercase; letter-spacing:0.6px; color:#93c5fd; font-weight:800;">Instituto Maria da Hora · Termo 02/2025</div>
+          <h6 id="mainSystemTitle" style="margin:0; font-weight:900; font-size:14.5px;">Qualificação &amp; Renda — Mapa Estratificado</h6>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="hdr-btn" onclick="openAuditModal('exportar')" title="Importar / Exportar JSON"><i class="fa-solid fa-file-import"></i></button>
+        <button class="hdr-btn" onclick="openAuditModal('estilo')" title="Configurações Visuais"><i class="fa-solid fa-gear"></i></button>
+      </div>
+      <div class="ratified-ribbon">
+        <span id="ribbonModeText"><i class="fa-solid fa-globe me-1" style="color:#fde047;"></i> Demonstração Pública (GitHub)</span>
+        <span class="pill-ok" id="ribbonMeta" style="background:#f59e0b;">MODO DEMO</span>
+      </div>
+    </div>
+
+    <!-- NÍVEIS GEOGRÁFICOS -->
+    <div class="nav-map-levels">
+      <button class="btn-reset-zoom" onclick="fitCurrentLevel(true)" title="Enquadrar Zoom Suave"><i class="fa-solid fa-expand"></i></button>
+      <button id="btn-lvl-ceara" class="active" onclick="switchLevel('ceara')">CEARÁ (184)</button>
+      <button id="btn-lvl-fortaleza" onclick="switchLevel('fortaleza')">FORTALEZA (121)</button>
+      <button id="btn-lvl-remanejar" onclick="switchLevel('remanejar')" title="Passivo Aba REMANEJAR">PASSIVO</button>
+    </div>
+
+    <div class="sidebar-content">
+      <!-- CONTADOR PRINCIPAL -->
+      <div class="total-counter">
+        <div class="d-flex justify-content-between align-items-center">
+          <div class="total-label" id="heroLabel">Métrica Estratificada — Ceará</div>
+          <span class="badge bg-primary" id="heroCoverageBadge" style="font-size:10px;">45/184 Municípios</span>
+        </div>
+        <div class="total-value" id="heroValue">79 Turmas</div>
+        <div class="total-sub" id="heroSub">1.339 inscritos · 1.141 concludentes (85,2%)</div>
+      </div>
+
+      <!-- 4 MINI KPIS RATIFICADOS -->
+      <div class="mini-kpi-row">
+        <div class="mini-kpi" title="Turmas Concluídas (CARD #REF! corrigido = 64)">
+          <div class="mk-v text-success" id="mkConcluidas">64</div>
+          <div class="mk-l">Concluídas</div>
+        </div>
+        <div class="mini-kpi" title="Turmas em Andamento + Preparação Jan/2027">
+          <div class="mk-v" style="color:#ea580c;" id="mkAtivas">5</div>
+          <div class="mk-l">Andam./Ini.</div>
+        </div>
+        <div class="mini-kpi" title="Turmas Pendentes de Fichas / Remanejadas reconciliadas via CHECK LIST">
+          <div class="mk-v text-warning" style="color:#b45309 !important;" id="mkPendentes">10</div>
+          <div class="mk-l">Pend. Fichas</div>
+        </div>
+        <div class="mini-kpi" title="Evadidos + Desistentes registrados em QR 2026">
+          <div class="mk-v text-danger" id="mkEvasao">179</div>
+          <div class="mk-l">Evad./Des.</div>
+        </div>
+      </div>
+
+      <!-- SELETOR DE EIXO DE ESTRATIFICAÇÃO COROPLÉTICA -->
+      <div class="ctrl-card">
+        <div class="ctrl-title">
+          <span><i class="fa-solid fa-layer-group me-1 text-primary"></i> Eixo de Estratificação (Polígonos)</span>
+          <button class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:10.5px; font-weight:700;" onclick="resetAllFilters()">Limpar Filtros</button>
+        </div>
+        <select id="metricSelect" class="form-select form-select-sm fw-bold mb-2" onchange="onMetricOrFilterChange()">
+          <option value="turmas">📊 Densidade de Turmas (Estratos E1–E5)</option>
+          <option value="inscritos">👥 Volume de Alunos Inscritos</option>
+          <option value="concludentes">🎓 Alunos Concludentes Certificados</option>
+          <option value="taxa">📈 Taxa de Conclusão / Eficiência (%)</option>
+          <option value="ativas">🔥 Demandas Ativas (Em Andamento + A Iniciar)</option>
+          <option value="pendentes">⏳ Pendentes de Fichas / Remanejadas</option>
+          <option value="logistica">📦 Ocorrências Logísticas / Instrumentais</option>
+          <option value="idh" id="optMetricIdh" style="display:none;">🏙️ IDH Oficial dos Bairros (IPLANFOR Fortaleza)</option>
+          <option value="prioridade_idh" id="optMetricPrioIdh" style="display:none;">🎯 Vulnerabilidade (Baixo IDH × Cobertura)</option>
+        </select>
+
+        <div class="row g-1">
+          <div class="col-6">
+            <select id="filterMacro" class="form-select form-select-sm" onchange="onMetricOrFilterChange()" title="Filtrar por Macrorregião Oficial Ratificada (IPECE)">
+              <option value="">Todas Macrorregiões (12)</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <select id="filterStatus" class="form-select form-select-sm" onchange="onMetricOrFilterChange()" title="Filtrar por Status Ratificado">
+              <option value="">Todos os Status</option>
+            </select>
+          </div>
+          <div class="col-12 mt-1">
+            <select id="filterCurso" class="form-select form-select-sm" onchange="onMetricOrFilterChange()" title="Filtrar por Curso / Tipologia">
+              <option value="">Todos os 14 Cursos / Tipologias</option>
+            </select>
+          </div>
+          <div class="col-12 mt-1">
+            <input type="text" id="filterSearch" class="form-control form-control-sm" placeholder="🔍 Buscar Município, Bairro, Cozinha, Instrutor ou OC.2026/..." oninput="onMetricOrFilterChange()">
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-2 pt-1 border-top" style="font-size:11px;">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="chkShowNumbers" checked onchange="renderBalloonLabels()">
+            <label class="form-check-label fw-bold text-secondary" for="chkShowNumbers">Balões (Números)</label>
+          </div>
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="chkShowNames" checked onchange="renderBalloonLabels()">
+            <label class="form-check-label fw-bold text-secondary" for="chkShowNames">Exibir Nomes</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ANÁLISE ESTATÍSTICA & QUARTIS (PADRÃO MAPA CMI) -->
+      <div class="stat-box" id="statAnalysisBox">
+        <div class="stat-box-hdr">
+          <span><i class="fa-solid fa-chart-pie me-1"></i> Estratificação Estatística &amp; Quartis</span>
+          <span id="statOutliersBadge" style="font-size:10px; background:rgba(249,115,22,0.25); color:#fdba74; padding:1px 7px; border-radius:999px;">Outliers: 0</span>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-cell"><div class="sc-l">Média (Ativos)</div><div class="sc-v" id="stMean">0</div></div>
+          <div class="stat-cell"><div class="sc-l">Mediana (Q2)</div><div class="sc-v" id="stMedian">0</div></div>
+          <div class="stat-cell"><div class="sc-l">Desvio Padrão</div><div class="sc-v" id="stStd">0</div></div>
+          <div class="stat-cell"><div class="sc-l">Quartil Q1 / Q3</div><div class="sc-v" id="stQuartiles">0 / 0</div></div>
+          <div class="stat-cell"><div class="sc-l">Máximo Polo</div><div class="sc-v" id="stMax">0</div></div>
+          <div class="stat-cell"><div class="sc-l">Cobertura</div><div class="sc-v" id="stCovPct">0%</div></div>
+        </div>
+
+        <div class="rank-block">
+          <div class="rank-hdr"><i class="fa-solid fa-trophy me-1"></i> Top 5 Polos no Recorte</div>
+          <div id="rankTop5"></div>
+        </div>
+      </div>
+
+      <!-- TABELA TERRITORIAL COM CORTE COM CURSOS vs SEM COBERTURA -->
+      <div class="ctrl-card">
+        <div class="ctrl-title">
+          <span id="tableTitle"><i class="fa-solid fa-table-list me-1"></i> Municípios Estratificados</span>
+          <span class="text-muted" id="tableCountBadge" style="font-size:10px;">45 itens</span>
+        </div>
+        <div class="filter-Split-bar" id="coverageFilterBar">
+          <button id="btnSplitActive" class="active-ok" onclick="setCoverageSplit('active')">✅ Com Cursos (45)</button>
+          <button id="btnSplitGap" onclick="setCoverageSplit('gap')">❌ Sem Cobertura (139)</button>
+          <button id="btnSplitAll" onclick="setCoverageSplit('all')">Todos (184)</button>
+        </div>
+        <div style="max-height: 250px; overflow-y: auto;">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th id="thColName">Município</th>
+                <th id="thColExtra">Macro / IDH</th>
+                <th style="text-align:right;" id="thColVal">Turmas</th>
+              </tr>
+            </thead>
+            <tbody id="territoryTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== 6. LEGENDA COROPLÉTICA INTERATIVA (CLICÁVEL POR ESTRATO) ==================== -->
+  <div class="strat-legend" id="stratLegend">
+    <h6>
+      <span id="legendTitle">Estratificação Territorial</span>
+      <button id="btnClearStratum" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:10px; display:none;" onclick="setActiveStratum(null)">Todos</button>
+    </h6>
+    <div class="leg-sub">Clique em um estrato para isolar os polígonos no mapa</div>
+    <div id="legendItems"></div>
+  </div>
+
+  <!-- ==================== 7. DRAWER DE DOSSIÊ RATIFICADO DO TERRITÓRIO ==================== -->
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDetailsDrawer()"></div>
+  <div class="details-drawer" id="detailsDrawer">
+    <div class="drawer-hdr">
+      <div>
+        <div style="font-size:10.5px; text-transform:uppercase; color:#93c5fd; font-weight:800;" id="drwKicker">DOSSIÊ TERRITORIAL RATIFICADO</div>
+        <h4 style="margin:2px 0; font-weight:900;" id="drwTitle">Município</h4>
+        <div style="font-size:12px; color:#e2e8f0;" id="drwSubtitle">Macrorregião</div>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-warning fw-bold" id="drwDrillFortalezaBtn" style="display:none;" onclick="closeDetailsDrawer(); expandFortalezaFromCeara();">
+          <i class="fa-solid fa-up-right-and-down-left-from-center me-1"></i> Expandir 121 Bairros
+        </button>
+        <button class="btn btn-sm btn-outline-light" onclick="closeDetailsDrawer()"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+    <div class="drawer-body" id="drwBody"></div>
+  </div>
+
+  <!-- ==================== 8. PAINEL ADMIN, RATIFICAÇÃO 17 ABAS & EXPORTAÇÃO ==================== -->
+  <div class="admin-modal" id="adminModal">
+    <div class="admin-hdr">
+      <h6 style="margin:0; font-weight:800;"><i class="fa-solid fa-screwdriver-wrench me-2 text-warning"></i>Administração, Ratificação &amp; Exportação</h6>
+      <button class="btn btn-sm btn-outline-light py-0 px-2" onclick="closeAuditModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="px-3 pt-2 bg-light border-bottom">
+      <ul class="nav nav-pills nav-fill mb-2" style="font-size:11.5px; font-weight:700;">
+        <li class="nav-item"><button class="nav-link active py-1" id="tabBtnRat" onclick="switchAdminTab('ratificacao')">Ratificação (17 Abas)</button></li>
+        <li class="nav-item"><button class="nav-link py-1" id="tabBtnKits" onclick="switchAdminTab('kits')">Kits &amp; Logística</button></li>
+        <li class="nav-item"><button class="nav-link py-1" id="tabBtnEstilo" onclick="switchAdminTab('estilo')">Estilo &amp; Balões</button></li>
+        <li class="nav-item"><button class="nav-link py-1" id="tabBtnExport" onclick="switchAdminTab('exportar')">Importar/Exportar</button></li>
+      </ul>
+    </div>
+    <div class="admin-body" id="adminModalBody"></div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast-msg" id="toastMsg"><i class="fa-solid fa-circle-check text-success"></i><span id="toastText">Pronto</span></div>
+
+  <!-- DADOS E POLÍGONOS LOCAIS (EDIÇÃO PÚBLICA GITHUB: DADOS DEMO + IMPORTADOR JSON) -->
+  <script src="data/geojson/geojson_bundle_imh.js"></script>
+  <script src="dados_demo.js"></script>
+
+  <script>
+    // ==================== ESTADO PÚBLICO (SEM SENHA — PRONTO PARA GITHUB PAGES) ====================
+    let DEFAULT_DEMO_DATA = null;
+
+    // ==================== ESTADO GLOBAL ====================
+    let DATA = null;
+    let GEO = null;
+    let map = null;
+    let geojsonLayer = null;
+    let labelsLayer = null;
+    let passivoLayer = null;
+
+    let currentLevel = 'ceara'; // 'ceara' | 'fortaleza' | 'remanejar'
+    let currentMetric = 'turmas';
+    let coverageSplit = 'active'; // 'active' | 'gap' | 'all'
+    let activeStratumIdx = null;
+    let currentTheme = localStorage.getItem('imh_qr_pub_theme') || 'classic';
+    let manualLabelOffsets = JSON.parse(localStorage.getItem('imh_qr_pub_label_coords') || '{}');
+    let isPresentationMode = false;
+    let tourTimer = null;
+    let tourStep = 0;
+    let _polyClickTimer = null;
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+    function normKey(s) {
+      return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toastMsg');
+      document.getElementById('toastText').textContent = msg;
+      el.style.display = 'inline-flex';
+      clearTimeout(window._toastT);
+      window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    // ==================== EXPANSÃO DINÂMICA DE FORTALEZA (ZOOM ÚNICO SEM CONFETE) ====================
+    function expandFortalezaFromCeara(targetLayer) {
+      closeDetailsDrawer();
+      if (targetLayer && typeof targetLayer.setStyle === 'function') {
+        targetLayer.setStyle({ weight: 4, color: '#ea580c', fillOpacity: 0.92 });
+      }
+      // Troca imediatamente para a malha dos 121 bairros no lugar exato de Fortaleza e executa 1 único flyToBounds suave de expansão
+      switchLevel('fortaleza');
+      showToast('Fortaleza expandida: 121 Bairros estratificados.');
+    }
+
+    // ==================== PALETAS E ESTRATOS DINÂMICOS ====================
+    const PALETTES = {
+      classic: ['#042f66', '#0b5394', '#2574b8', '#60a5fa', '#bae6fd', '#f1f5f9'],
+      emerald: ['#064e3b', '#0f766e', '#14b8a6', '#5eead4', '#ccfbf1', '#f1f5f9'],
+      amber:   ['#7c2d12', '#c2410c', '#f97316', '#fdba74', '#ffedd5', '#f1f5f9'],
+      night:   ['#1d4ed8', '#2563eb', '#38bdf8', '#7dd3fc', '#1e293b', '#0f172a']
+    };
+
+    function getStrataDefinition(metric, level) {
+      const pal = PALETTES[currentTheme] || PALETTES.classic;
+      if (metric === 'idh') {
+        return [
+          { idx: 0, label: 'E1 — IDH Muito Baixo (< 0.250)', color: '#991b1b', test: (v, rec) => rec && rec.idh != null && rec.idh < 0.25 },
+          { idx: 1, label: 'E2 — IDH Baixo (0.250 – 0.399)', color: '#ea580c', test: (v, rec) => rec && rec.idh != null && rec.idh >= 0.25 && rec.idh < 0.40 },
+          { idx: 2, label: 'E3 — IDH Médio (0.400 – 0.599)', color: '#eab308', test: (v, rec) => rec && rec.idh != null && rec.idh >= 0.40 && rec.idh < 0.60 },
+          { idx: 3, label: 'E4 — IDH Alto (≥ 0.600)', color: '#16a34a', test: (v, rec) => rec && rec.idh != null && rec.idh >= 0.60 },
+          { idx: 4, label: 'Sem Dado IDH', color: '#e2e8f0', test: (v, rec) => !rec || rec.idh == null }
+        ];
+      }
+      if (metric === 'prioridade_idh') {
+        return [
+          { idx: 0, label: 'E1 — Alerta Social (IDH < 0.35 s/ Curso)', color: '#be123c', test: (v, rec) => rec && rec.idh != null && rec.idh < 0.35 && (rec.turmas || 0) === 0 },
+          { idx: 1, label: 'E2 — Vulnerável Atendido (IDH < 0.40 c/ Curso)', color: '#059669', test: (v, rec) => rec && rec.idh != null && rec.idh < 0.40 && (rec.turmas || 0) > 0 },
+          { idx: 2, label: 'E3 — Cobertura Ativa (IDH ≥ 0.40 c/ Curso)', color: '#0284c7', test: (v, rec) => rec && (rec.turmas || 0) > 0 },
+          { idx: 3, label: 'E4 — Expansão Moderada (IDH 0.35–0.55 s/ Curso)', color: '#fcd34d', test: (v, rec) => rec && rec.idh != null && rec.idh >= 0.35 && rec.idh < 0.55 && (rec.turmas || 0) === 0 },
+          { idx: 4, label: 'E5 — Baixa Vulnerabilidade s/ Curso', color: '#f1f5f9', test: () => true }
+        ];
+      }
+      if (metric === 'inscritos' || metric === 'concludentes') {
+        return [
+          { idx: 0, label: 'E1 — Polo Massivo (≥ 100 alunos)', color: pal[0], test: v => v >= 100 },
+          { idx: 1, label: 'E2 — Alta Mobilização (50 – 99)', color: pal[1], test: v => v >= 50 && v < 100 },
+          { idx: 2, label: 'E3 — Média Mobilização (30 – 49)', color: pal[2], test: v => v >= 30 && v < 50 },
+          { idx: 3, label: 'E4 — Cobertura Inicial (1 – 29)', color: pal[3], test: v => v >= 1 && v < 30 },
+          { idx: 4, label: 'E5 — Sem Alunos / Expansão (0)', color: pal[5], test: v => v <= 0 }
+        ];
+      }
+      if (metric === 'taxa') {
+        return [
+          { idx: 0, label: 'E1 — Excelência (≥ 90% conclusão)', color: '#065f46', test: (v, rec) => rec && rec.inscritos > 0 && v >= 90 },
+          { idx: 1, label: 'E2 — Desempenho Alto (80% – 89,9%)', color: '#10b981', test: (v, rec) => rec && rec.inscritos > 0 && v >= 80 && v < 90 },
+          { idx: 2, label: 'E3 — Atenção / Evasão (< 80%)', color: '#f59e0b', test: (v, rec) => rec && rec.inscritos > 0 && v > 0 && v < 80 },
+          { idx: 3, label: 'E4 — Em Mobilização / S/ Concludentes', color: '#60a5fa', test: (v, rec) => rec && rec.turmas > 0 && (!rec.inscritos || v === 0) },
+          { idx: 4, label: 'E5 — Vazio Territorial (0 turmas)', color: pal[5], test: () => true }
+        ];
+      }
+      if (metric === 'ativas' || metric === 'pendentes' || metric === 'logistica') {
+        return [
+          { idx: 0, label: 'E1 — Crítico / Concentrado (≥ 3)', color: '#b91c1c', test: v => v >= 3 },
+          { idx: 1, label: 'E2 — Duplo (2 registros)', color: '#ea580c', test: v => v === 2 },
+          { idx: 2, label: 'E3 — Unitário (1 registro)', color: '#f59e0b', test: v => v === 1 },
+          { idx: 3, label: 'E4 — Zero neste Indicador', color: pal[5], test: v => v <= 0 }
+        ];
+      }
+      // Default: turmas
+      if (level === 'fortaleza') {
+        return [
+          { idx: 0, label: 'E1 — Polo Comunitário (≥ 2 turmas)', color: pal[0], test: v => v >= 2 },
+          { idx: 1, label: 'E2 — Cobertura Ativa (1 turma)', color: pal[2], test: v => v === 1 },
+          { idx: 2, label: 'E3 — Vazio Territorial / Expansão (0)', color: pal[5], test: v => v <= 0 }
+        ];
+      }
+      return [
+        { idx: 0, label: 'E1 — Polo Alta Concentração (≥ 5 turmas)', color: pal[0], test: v => v >= 5 },
+        { idx: 1, label: 'E2 — Concentração Média-Alta (3 – 4)', color: pal[1], test: v => v >= 3 && v <= 4 },
+        { idx: 2, label: 'E3 — Cobertura Dupla (2 turmas)', color: pal[2], test: v => v === 2 },
+        { idx: 3, label: 'E4 — Cobertura Inicial (1 turma)', color: pal[3], test: v => v === 1 },
+        { idx: 4, label: 'E5 — Vazio Territorial / Expansão (0)', color: pal[5], test: v => v <= 0 }
+      ];
+    }
+
+    // ==================== CÁLCULO DINÂMICO COM FILTROS CRUZADOS ====================
+    function getFilteredTurmas() {
+      const fMacro = document.getElementById('filterMacro').value;
+      const fStatus = document.getElementById('filterStatus').value;
+      const fCurso = document.getElementById('filterCurso').value;
+      const q = normKey(document.getElementById('filterSearch').value);
+
+      return DATA.turmas.filter(t => {
+        if (currentLevel === 'fortaleza' && normKey(t.municipio) !== 'FORTALEZA') return false;
+        if (fMacro && t.macrorregiao !== fMacro) return false;
+        if (fStatus && t.status !== fStatus) return false;
+        if (fCurso && t.curso !== fCurso) return false;
+        if (q) {
+          const hay = normKey(`${t.municipio} ${t.bairro_fortaleza} ${t.curso} ${t.codigo} ${t.id_turma} ${t.cozinha_ug} ${t.local} ${t.instrutor} ${t.endereco}`);
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function buildAggregatedMap(filteredTurmas) {
+      const agg = {};
+      if (currentLevel === 'fortaleza') {
+        Object.values(DATA.bairros_fortaleza).forEach(b => {
+          agg[b.nome] = {
+            key: b.nome, nome: b.nome, sub: `${b.regional_antiga || b.regional_atual || 'Fortaleza'}`,
+            idh: b.idh, faixa_idh: b.faixa_idh, regional_atual: b.regional_atual,
+            turmas: 0, concluidas: 0, ativas: 0, pendentes: 0, inscritos: 0, concludentes: 0, evadidos: 0, desistentes: 0,
+            logistica: 0, taxa: 0, items: [], coord: [b.lat, b.lng]
+          };
+        });
+        filteredTurmas.forEach(t => {
+          if (t.bairro_fortaleza && agg[t.bairro_fortaleza]) {
+            const r = agg[t.bairro_fortaleza];
+            r.turmas++;
+            if (t.status === 'CONCLUÍDA') r.concluidas++;
+            else if (t.status === 'ANDAMENTO' || t.status.includes('PREPARAÇÃO')) r.ativas++;
+            else r.pendentes++;
+            r.inscritos += t.inscritos;
+            r.concludentes += t.concludentes;
+            r.evadidos += t.evadidos;
+            r.desistentes += t.desistentes;
+            r.logistica += t.ocorrencias_logisticas.length;
+            r.items.push(t);
+          }
+        });
+        Object.values(agg).forEach(r => { if (r.inscritos > 0) r.taxa = +(r.concludentes / r.inscritos * 100).toFixed(1); });
+        return agg;
+      }
+
+      // ceara or remanejar
+      Object.values(DATA.municipios).forEach(m => {
+        agg[m.nome] = {
+          key: m.nome, nome: m.nome, sub: m.macrorregiao, macrorregiao: m.macrorregiao,
+          turmas: 0, concluidas: 0, ativas: 0, pendentes: 0, inscritos: 0, concludentes: 0, evadidos: 0, desistentes: 0,
+          logistica: 0, taxa: 0, items: [], coord: [m.lat, m.lng]
+        };
+      });
+
+      if (currentLevel === 'remanejar') {
+        const q = normKey(document.getElementById('filterSearch').value);
+        const fCurso = document.getElementById('filterCurso').value;
+        const fMacro = document.getElementById('filterMacro').value;
+        DATA.remanejar.forEach(rm => {
+          const r = agg[rm.municipio];
+          if (!r) return;
+          if (fMacro && r.macrorregiao !== fMacro) return;
+          if (fCurso && !normKey(rm.curso).includes(normKey(fCurso).slice(0, 10))) return;
+          if (q && !normKey(`${rm.municipio} ${rm.curso} ${rm.status} ${rm.observacao} ${rm.id_turma}`).includes(q)) return;
+          r.turmas++;
+          if (rm.status.toUpperCase().includes('PAUSADO')) r.ativas++;
+          else r.pendentes++;
+          r.items.push(rm);
+        });
+        return agg;
+      }
+
+      filteredTurmas.forEach(t => {
+        const r = agg[t.municipio];
+        if (!r) return;
+        r.turmas++;
+        if (t.status === 'CONCLUÍDA') r.concluidas++;
+        else if (t.status === 'ANDAMENTO' || t.status.includes('PREPARAÇÃO')) r.ativas++;
+        else r.pendentes++;
+        r.inscritos += t.inscritos;
+        r.concludentes += t.concludentes;
+        r.evadidos += t.evadidos;
+        r.desistentes += t.desistentes;
+        r.logistica += t.ocorrencias_logisticas.length;
+        r.items.push(t);
+      });
+      Object.values(agg).forEach(r => { if (r.inscritos > 0) r.taxa = +(r.concludentes / r.inscritos * 100).toFixed(1); });
+      return agg;
+    }
+
+    function getMetricValue(rec, metric) {
+      if (!rec) return 0;
+      if (metric === 'inscritos') return rec.inscritos || 0;
+      if (metric === 'concludentes') return rec.concludentes || 0;
+      if (metric === 'taxa') return rec.taxa || 0;
+      if (metric === 'ativas') return rec.ativas || 0;
+      if (metric === 'pendentes') return rec.pendentes || 0;
+      if (metric === 'logistica') return rec.logistica || 0;
+      if (metric === 'idh') return rec.idh != null ? rec.idh : 0;
+      if (metric === 'prioridade_idh') return rec.turmas || 0;
+      return rec.turmas || 0;
+    }
+
+    function formatMetricShort(val, metric) {
+      if (metric === 'taxa') return val.toFixed(1) + '%';
+      if (metric === 'idh') return val ? val.toFixed(3) : 'S/D';
+      return val.toLocaleString('pt-BR');
+    }
+
+    // ==================== INICIALIZAÇÃO DO MAPA LEAFLET (MULTI-CAMADAS SEM API KEY) ====================
+    function initLeafletMap() {
+      map = L.map('map', {
+        zoomControl: false,
+        doubleClickZoom: false,
+        preferCanvas: false,
+        zoomSnap: 0.25,
+        zoomDelta: 0.5,
+        wheelPxPerZoomLevel: 90
+      }).setView([-5.18, -39.45], 7);
+
+      L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+      const baseLayers = {
+        'Claro Minimalista (Esri)': L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+          { attribution: '&copy; Esri, OpenStreetMap · IMH Termo 02/2025', maxZoom: 16 }
+        ),
+        'Ruas & Rótulos (OpenStreetMap)': L.tileLayer(
+          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }
+        ),
+        'Satélite (Esri World Imagery)': L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          { attribution: '&copy; Esri, Maxar', maxZoom: 18 }
+        ),
+        'Fundo Editorial Limpo (100% Offline)': L.layerGroup()
+      };
+
+      let activeLayer = baseLayers['Claro Minimalista (Esri)'].addTo(map);
+      let errStreak = 0;
+      baseLayers['Claro Minimalista (Esri)'].on('tileerror', () => {
+        errStreak++;
+        if (errStreak >= 4 && map.hasLayer(baseLayers['Claro Minimalista (Esri)'])) {
+          map.removeLayer(baseLayers['Claro Minimalista (Esri)']);
+          baseLayers['Ruas & Rótulos (OpenStreetMap)'].addTo(map);
+        }
+      });
+
+      L.control.layers(baseLayers, {}, { position: 'bottomleft', collapsed: true }).addTo(map);
+      labelsLayer = L.layerGroup().addTo(map);
+    }
+
+    // ==================== NAVEGAÇÃO ENTRE ESCALAS COM ZOOM SUAVE ====================
+    function switchLevel(level) {
+      currentLevel = level;
+      activeStratumIdx = null;
+      document.querySelectorAll('.nav-map-levels button[id^="btn-lvl-"]').forEach(b => b.classList.remove('active'));
+      const btn = document.getElementById('btn-lvl-' + level);
+      if (btn) btn.classList.add('active');
+
+      // Breadcrumb rápido de retorno para Ceará quando dentro de Fortaleza
+      const backBtn = document.getElementById('btnBackToCeara');
+      if (backBtn) backBtn.classList.toggle('visible', level === 'fortaleza');
+
+      // Show/hide Fortaleza IDH options
+      const isFt = level === 'fortaleza';
+      document.getElementById('optMetricIdh').style.display = isFt ? 'block' : 'none';
+      document.getElementById('optMetricPrioIdh').style.display = isFt ? 'block' : 'none';
+      if (!isFt && (currentMetric === 'idh' || currentMetric === 'prioridade_idh')) {
+        document.getElementById('metricSelect').value = 'turmas';
+        currentMetric = 'turmas';
+      }
+
+      if (level === 'ceara' || level === 'remanejar') {
+        document.getElementById('chkShowNumbers').checked = true;
+        document.getElementById('chkShowNames').checked = false;
+      } else {
+        document.getElementById('chkShowNumbers').checked = true;
+        document.getElementById('chkShowNames').checked = true;
+      }
+
+      renderAll(true);
+    }
+
+    function fitCurrentLevel(animate = true) {
+      if (!geojsonLayer) return;
+      const b = geojsonLayer.getBounds();
+      if (!b.isValid()) return;
+      const padLeft = isPresentationMode ? 60 : 415;
+      if (animate) {
+        map.flyToBounds(b, {
+          paddingTopLeft: [padLeft, 45],
+          paddingBottomRight: [260, 45],
+          duration: 0.95,
+          easeLinearity: 0.25
+        });
+      } else {
+        map.fitBounds(b, { paddingTopLeft: [padLeft, 45], paddingBottomRight: [260, 45] });
+      }
+    }
+
+    // ==================== RENDERIZAÇÃO PRINCIPAL COROPLÉTICA & ESTRATIFICADA ====================
+    let _lastAgg = {};
+    let _lastStrata = [];
+
+    function onMetricOrFilterChange() {
+      currentMetric = document.getElementById('metricSelect').value;
+      activeStratumIdx = null;
+      renderAll(false);
+    }
+
+    function resetAllFilters() {
+      document.getElementById('filterMacro').value = '';
+      document.getElementById('filterStatus').value = '';
+      document.getElementById('filterCurso').value = '';
+      document.getElementById('filterSearch').value = '';
+      document.getElementById('metricSelect').value = 'turmas';
+      currentMetric = 'turmas';
+      activeStratumIdx = null;
+      coverageSplit = 'active';
+      renderAll(true);
+      showToast('Filtros e estratos restaurados.');
+    }
+
+    function setActiveStratum(idx) {
+      activeStratumIdx = (activeStratumIdx === idx) ? null : idx;
+      renderAll(false);
+    }
+
+    function setCoverageSplit(mode) {
+      coverageSplit = mode;
+      renderTerritoryTable(_lastAgg, _lastStrata);
+    }
+
+    function resolveFeatureKey(feat) {
+      if (currentLevel === 'fortaleza') return feat.properties.Nome;
+      return feat.properties.name;
+    }
+
+    function findStratum(val, rec, strata) {
+      for (const s of strata) {
+        if (s.test(val, rec)) return s;
+      }
+      return strata[strata.length - 1];
+    }
+
+    function renderAll(shouldFlyBounds) {
+      const filteredTurmas = getFilteredTurmas();
+      const agg = buildAggregatedMap(filteredTurmas);
+      const strata = getStrataDefinition(currentMetric, currentLevel);
+      _lastAgg = agg;
+      _lastStrata = strata;
+
+      // Count items per stratum
+      const stratumCounts = {};
+      strata.forEach(s => { stratumCounts[s.idx] = 0; });
+      Object.values(agg).forEach(rec => {
+        const val = getMetricValue(rec, currentMetric);
+        const st = findStratum(val, rec, strata);
+        rec._val = val;
+        rec._stratum = st;
+        stratumCounts[st.idx] = (stratumCounts[st.idx] || 0) + 1;
+      });
+
+      // Draw Choropleth GeoJSON Polygons
+      if (geojsonLayer) map.removeLayer(geojsonLayer);
+      const geoSource = currentLevel === 'fortaleza' ? GEO.fortaleza : GEO.ceara;
+      const baseOpacity = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--poly-opacity')) || 0.78;
+
+      geojsonLayer = L.geoJSON(geoSource, {
+        style: function(feat) {
+          const key = resolveFeatureKey(feat);
+          const rec = agg[key];
+          const st = rec ? rec._stratum : strata[strata.length - 1];
+          const isolatedOut = (activeStratumIdx !== null && st.idx !== activeStratumIdx);
+          const isZero = !rec || (currentMetric !== 'idh' && currentMetric !== 'prioridade_idh' && rec._val <= 0);
+          const isFtInCeara = (currentLevel === 'ceara' && normKey(key) === 'FORTALEZA');
+          return {
+            fillColor: st.color,
+            weight: isFtInCeara ? 2.4 : (rec && rec.turmas > 0 ? 1.5 : 0.7),
+            opacity: isolatedOut ? 0.2 : 1,
+            color: isFtInCeara ? '#ea580c' : (rec && rec.turmas > 0 ? '#1e3a8a' : '#94a3b8'),
+            fillOpacity: isolatedOut ? 0.08 : (isZero ? 0.38 : baseOpacity)
+          };
+        },
+        onEachFeature: function(feat, layer) {
+          const key = resolveFeatureKey(feat);
+          const rec = agg[key] || { key, nome: key, turmas: 0, inscritos: 0, concludentes: 0, taxa: 0, items: [] };
+          const st = rec._stratum || strata[strata.length - 1];
+          const isFtInCeara = (currentLevel === 'ceara' && normKey(key) === 'FORTALEZA');
+
+          let tipHtml = `<div style="font-size:12px; line-height:1.35;">
+            <strong style="font-size:13px; color:#0b4a8c;">${esc(rec.nome)}</strong>
+            ${rec.sub ? `<div style="font-size:10.5px; color:#64748b;">${esc(rec.sub)}</div>` : ''}
+            <div style="margin-top:4px;">Turmas: <b>${rec.turmas}</b> · Inscritos: <b>${rec.inscritos}</b> · Conclud.: <b>${rec.concludentes}</b> (${rec.taxa}%)</div>
+            ${rec.idh != null ? `<div>IDH Oficial: <b>${rec.idh.toFixed(3)}</b> (${esc(rec.faixa_idh)})</div>` : ''}
+            <div style="font-size:10px; color:#475569; margin-top:2px;">${esc(st.label)}</div>
+            ${isFtInCeara ? `<div style="font-size:10.5px; color:#ea580c; font-weight:800; margin-top:3px;"><i class="fa-solid fa-up-right-and-down-left-from-center me-1"></i>Duplo clique para expandir os 121 Bairros</div>` : ''}
+          </div>`;
+          layer.bindTooltip(tipHtml, { sticky: true, opacity: 0.96 });
+
+          layer.on('mouseover', function() {
+            this.setStyle({ weight: 3.2, color: '#f97316', fillOpacity: 0.93 });
+            if (!L.Browser.ie && !L.Browser.opera && !L.Browser.edge) this.bringToFront();
+          });
+          layer.on('mouseout', function() {
+            geojsonLayer.resetStyle(this);
+          });
+          layer.on('dblclick', function(e) {
+            L.DomEvent.stopPropagation(e);
+            clearTimeout(_polyClickTimer);
+            if (isFtInCeara) {
+              expandFortalezaFromCeara(this);
+            } else {
+              const b = this.getBounds();
+              if (b.isValid()) {
+                map.flyToBounds(b, {
+                  paddingTopLeft: [420, 90],
+                  paddingBottomRight: [530, 90],
+                  maxZoom: currentLevel === 'fortaleza' ? 14.5 : 10.5,
+                  duration: 0.85
+                });
+              }
+              openTerritoryDossier(key);
+            }
+          });
+          layer.on('click', function(e) {
+            L.DomEvent.stopPropagation(e);
+            const selfLayer = this;
+            clearTimeout(_polyClickTimer);
+            _polyClickTimer = setTimeout(() => {
+              const b = selfLayer.getBounds();
+              if (b.isValid()) {
+                map.flyToBounds(b, {
+                  paddingTopLeft: [420, 90],
+                  paddingBottomRight: [530, 90],
+                  maxZoom: currentLevel === 'fortaleza' ? 14.5 : 10.5,
+                  duration: 0.85
+                });
+              }
+              openTerritoryDossier(key);
+            }, isFtInCeara ? 220 : 0);
+          });
+        }
+      }).addTo(map);
+
+      if (shouldFlyBounds) fitCurrentLevel(true);
+
+      updateKPIsAndStats(agg, filteredTurmas);
+      renderStratLegend(strata, stratumCounts);
+      renderTerritoryTable(agg, strata);
+      renderBalloonLabels();
+      updatePresentationCard(agg, filteredTurmas);
+    }
+
+    // ==================== BALÕES ARRASTÁVEIS (.state-label) ====================
+    function renderBalloonLabels() {
+      if (!labelsLayer) return;
+      labelsLayer.clearLayers();
+      const showNums = document.getElementById('chkShowNumbers').checked;
+      const showNames = document.getElementById('chkShowNames').checked;
+      if (!showNums && !showNames) return;
+
+      Object.values(_lastAgg).forEach(rec => {
+        const hasActivity = (rec.turmas > 0);
+        if (!hasActivity) return;
+        if (activeStratumIdx !== null && rec._stratum && rec._stratum.idx !== activeStratumIdx) return;
+
+        const savedKey = `${currentLevel}:${rec.key}`;
+        const coord = manualLabelOffsets[savedKey] || rec.coord;
+        if (!coord || coord.length < 2) return;
+
+        const numTxt = formatMetricShort(rec._val, currentMetric);
+        const isFtInCeara = (currentLevel === 'ceara' && normKey(rec.key) === 'FORTALEZA');
+        const parts = [];
+        if (showNames) parts.push(`<span>${esc(rec.nome)}</span>`);
+        if (showNums) parts.push(`<span class="lbl-num">${esc(numTxt)}</span>`);
+        if (isFtInCeara) parts.push(`<span class="lbl-expand" title="Expandir 121 Bairros de Fortaleza" onclick="event.stopPropagation(); expandFortalezaFromCeara();"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></span>`);
+
+        const icon = L.divIcon({
+          className: 'state-label-wrap',
+          html: `<div class="state-label ${isFtInCeara ? 'ce-highlight' : ''}" title="${isFtInCeara ? 'Duplo clique ou clique em ⤢ para expandir os 121 Bairros de Fortaleza (1 clique abre o dossiê)' : 'Arraste para reposicionar ou clique para abrir o dossiê de ' + esc(rec.nome)}">${parts.join('')}</div>`,
+          iconSize: null
+        });
+
+        const marker = L.marker(coord, { icon, draggable: true });
+        marker.on('dragend', function(ev) {
+          const ll = ev.target.getLatLng();
+          manualLabelOffsets[savedKey] = [ll.lat, ll.lng];
+          localStorage.setItem('imh_qr_pub_label_coords', JSON.stringify(manualLabelOffsets));
+        });
+        marker.on('dblclick', function(ev) {
+          L.DomEvent.stopPropagation(ev);
+          clearTimeout(_polyClickTimer);
+          if (isFtInCeara) expandFortalezaFromCeara();
+        });
+        marker.on('click', function(ev) {
+          L.DomEvent.stopPropagation(ev);
+          clearTimeout(_polyClickTimer);
+          _polyClickTimer = setTimeout(() => {
+            focusAndOpenTerritory(rec.key);
+          }, isFtInCeara ? 220 : 0);
+        });
+        labelsLayer.addLayer(marker);
+      });
+    }
+
+    // ==================== KPIS, ESTATÍSTICA & QUARTIS ====================
+    function updateKPIsAndStats(agg, filteredTurmas) {
+      const allTerr = Object.values(agg);
+      const activeTerr = allTerr.filter(r => r.turmas > 0);
+      const totalTerrCount = allTerr.length;
+
+      const lvlName = currentLevel === 'fortaleza' ? 'Fortaleza (121 Bairros)' :
+                      currentLevel === 'remanejar' ? 'Passivo Aba REMANEJAR' : 'Ceará (184 Municípios)';
+      const unitLabel = currentLevel === 'fortaleza' ? 'Bairros' : 'Municípios';
+
+      document.getElementById('heroLabel').textContent = `Recorte Ratificado — ${lvlName}`;
+      document.getElementById('heroCoverageBadge').textContent = `${activeTerr.length}/${totalTerrCount} ${unitLabel}`;
+
+      if (currentLevel === 'remanejar') {
+        const totRem = activeTerr.reduce((s, r) => s + r.turmas, 0);
+        const totPaus = activeTerr.reduce((s, r) => s + r.ativas, 0);
+        document.getElementById('heroValue').textContent = `${totRem} Registros`;
+        document.getElementById('heroSub').textContent = `${totPaus} turmas pausadas · ${totRem - totPaus} sem interesse / realocação`;
+        document.getElementById('mkConcluidas').textContent = '-';
+        document.getElementById('mkAtivas').textContent = totPaus;
+        document.getElementById('mkPendentes').textContent = totRem - totPaus;
+        document.getElementById('mkEvasao').textContent = '-';
+      } else {
+        const totT = activeTerr.reduce((s, r) => s + r.turmas, 0);
+        const totI = activeTerr.reduce((s, r) => s + r.inscritos, 0);
+        const totC = activeTerr.reduce((s, r) => s + r.concludentes, 0);
+        const totE = activeTerr.reduce((s, r) => s + r.evadidos + r.desistentes, 0);
+        const taxaG = totI > 0 ? (totC / totI * 100).toFixed(1) : '0.0';
+
+        if (currentMetric === 'inscritos') document.getElementById('heroValue').textContent = `${totI.toLocaleString('pt-BR')} Inscritos`;
+        else if (currentMetric === 'concludentes') document.getElementById('heroValue').textContent = `${totC.toLocaleString('pt-BR')} Concludentes`;
+        else if (currentMetric === 'taxa') document.getElementById('heroValue').textContent = `${taxaG}% Conclusão`;
+        else document.getElementById('heroValue').textContent = `${totT} Turmas`;
+
+        document.getElementById('heroSub').textContent = `${totI.toLocaleString('pt-BR')} inscritos · ${totC.toLocaleString('pt-BR')} concludentes (${taxaG}%)`;
+        document.getElementById('mkConcluidas').textContent = activeTerr.reduce((s, r) => s + r.concluidas, 0);
+        document.getElementById('mkAtivas').textContent = activeTerr.reduce((s, r) => s + r.ativas, 0);
+        document.getElementById('mkPendentes').textContent = activeTerr.reduce((s, r) => s + r.pendentes, 0);
+        document.getElementById('mkEvasao').textContent = totE;
+      }
+
+      // Statistical stratification on active territories
+      const vals = activeTerr.map(r => getMetricValue(r, currentMetric)).filter(v => v > 0).sort((a, b) => a - b);
+      if (vals.length > 0) {
+        const sum = vals.reduce((a, b) => a + b, 0);
+        const mean = sum / vals.length;
+        const mid = Math.floor(vals.length / 2);
+        const median = vals.length % 2 !== 0 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+        const variance = vals.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / vals.length;
+        const std = Math.sqrt(variance);
+        const q1 = vals[Math.floor(vals.length * 0.25)];
+        const q3 = vals[Math.floor(vals.length * 0.75)];
+        const iqr = q3 - q1;
+        const fence = iqr > 0 ? q3 + 1.5 * iqr : mean + 2 * std;
+        const outliers = vals.filter(v => v > fence).length;
+
+        const fmt = x => currentMetric === 'idh' ? x.toFixed(3) : (currentMetric === 'taxa' ? x.toFixed(1) + '%' : x.toFixed(1));
+        document.getElementById('stMean').textContent = fmt(mean);
+        document.getElementById('stMedian').textContent = fmt(median);
+        document.getElementById('stStd').textContent = fmt(std);
+        document.getElementById('stQuartiles').textContent = `${currentMetric === 'idh' ? q1.toFixed(2) : Math.round(q1)} / ${currentMetric === 'idh' ? q3.toFixed(2) : Math.round(q3)}`;
+        document.getElementById('stMax').textContent = formatMetricShort(vals[vals.length - 1], currentMetric);
+        document.getElementById('stCovPct').textContent = `${(activeTerr.length / totalTerrCount * 100).toFixed(1)}%`;
+        document.getElementById('statOutliersBadge').textContent = `Outliers: ${outliers}`;
+      } else {
+        ['stMean','stMedian','stStd','stMax'].forEach(id => document.getElementById(id).textContent = '0');
+        document.getElementById('stQuartiles').textContent = '0 / 0';
+        document.getElementById('stCovPct').textContent = '0%';
+        document.getElementById('statOutliersBadge').textContent = 'Outliers: 0';
+      }
+
+      // Top 5 Ranking
+      const top5 = [...activeTerr].sort((a, b) => (b._val - a._val) || (b.concludentes - a.concludentes)).slice(0, 5);
+      const topEl = document.getElementById('rankTop5');
+      if (!top5.length) {
+        topEl.innerHTML = `<div class="text-white-50" style="font-size:11px;">Nenhum território ativo neste filtro.</div>`;
+      } else {
+        topEl.innerHTML = top5.map((r, i) => `
+          <div class="rank-row" onclick="focusAndOpenTerritory('${esc(r.key)}')">
+            <span class="rank-pos">${i + 1}º</span>
+            <span class="rank-name">${esc(r.nome)}</span>
+            <span class="rank-val">${esc(formatMetricShort(r._val, currentMetric))}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderStratLegend(strata, counts) {
+      const titles = {
+        turmas: 'Densidade de Turmas (E1–E5)',
+        inscritos: 'Alunos Inscritos por Polo',
+        concludentes: 'Concludentes Certificados',
+        taxa: 'Taxa de Conclusão (%)',
+        ativas: 'Turmas em Andamento / Início',
+        pendentes: 'Pendentes Fichas / Remanejadas',
+        logistica: 'Ocorrências Logísticas',
+        idh: 'IDH Oficial Bairros Fortaleza',
+        prioridade_idh: 'Vulnerabilidade (IDH × IMH)'
+      };
+      document.getElementById('legendTitle').textContent = titles[currentMetric] || 'Estratificação Territorial';
+      document.getElementById('btnClearStratum').style.display = activeStratumIdx !== null ? 'inline' : 'none';
+
+      document.getElementById('legendItems').innerHTML = strata.map(s => {
+        const isAct = activeStratumIdx === s.idx;
+        const isDim = activeStratumIdx !== null && !isAct;
+        return `
+          <div class="leg-item ${isAct ? 'active-stratum' : ''} ${isDim ? 'dimmed' : ''}" onclick="setActiveStratum(${s.idx})">
+            <div class="d-flex align-items-center gap-2">
+              <span class="leg-swatch" style="background:${s.color};"></span>
+              <span>${esc(s.label)}</span>
+            </div>
+            <span class="leg-count">${counts[s.idx] || 0}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTerritoryTable(agg, strata) {
+      const all = Object.values(agg);
+      const active = all.filter(r => r.turmas > 0);
+      const gaps = all.filter(r => r.turmas === 0);
+
+      document.getElementById('btnSplitActive').textContent = `✅ Com Cursos (${active.length})`;
+      document.getElementById('btnSplitGap').textContent = `❌ Sem Cobertura (${gaps.length})`;
+      document.getElementById('btnSplitAll').textContent = `Todos (${all.length})`;
+
+      document.getElementById('btnSplitActive').className = coverageSplit === 'active' ? 'active-ok' : '';
+      document.getElementById('btnSplitGap').className = coverageSplit === 'gap' ? 'active-gap' : '';
+      document.getElementById('btnSplitAll').className = coverageSplit === 'all' ? 'active-all' : '';
+
+      let rows = coverageSplit === 'active' ? active : (coverageSplit === 'gap' ? gaps : all);
+      if (activeStratumIdx !== null) rows = rows.filter(r => r._stratum && r._stratum.idx === activeStratumIdx);
+
+      rows.sort((a, b) => (b._val - a._val) || (b.turmas - a.turmas) || a.nome.localeCompare(b.nome));
+      document.getElementById('tableCountBadge').textContent = `${rows.length} territórios`;
+      document.getElementById('thColName').textContent = currentLevel === 'fortaleza' ? 'Bairro' : 'Município';
+      document.getElementById('thColExtra').textContent = currentLevel === 'fortaleza' ? 'IDH / Reg.' : 'Macrorregião';
+
+      const tbody = document.getElementById('territoryTableBody');
+      tbody.innerHTML = rows.map(r => {
+        const extra = currentLevel === 'fortaleza'
+          ? `${r.idh != null ? r.idh.toFixed(3) : 'S/D'} · ${(r.sub || '').replace('Secretaria Executiva ','')}`
+          : (r.sub || '-');
+        const stColor = r._stratum ? r._stratum.color : '#cbd5e1';
+        return `
+          <tr class="loc-tr" onclick="focusAndOpenTerritory('${esc(r.key)}')">
+            <td class="fw-bold"><span class="estrato-dot" style="background:${stColor};"></span>${esc(r.nome)}</td>
+            <td class="text-muted" style="font-size:10.5px;">${esc(extra)}</td>
+            <td style="text-align:right; font-weight:800; color:#0b4a8c;">${esc(formatMetricShort(r._val, currentMetric))}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ==================== DOSSIÊ RATIFICADO DO TERRITÓRIO (DRAWER) ====================
+    function focusAndOpenTerritory(key) {
+      if (geojsonLayer) {
+        geojsonLayer.eachLayer(l => {
+          if (resolveFeatureKey(l.feature) === key) {
+            const b = l.getBounds();
+            if (b.isValid()) {
+              map.flyToBounds(b, {
+                paddingTopLeft: [420, 90],
+                paddingBottomRight: [530, 90],
+                maxZoom: currentLevel === 'fortaleza' ? 14.5 : 10.5,
+                duration: 0.85
+              });
+            }
+          }
+        });
+      }
+      openTerritoryDossier(key);
+    }
+
+    function statusPillHtml(st) {
+      const u = (st || '').toUpperCase();
+      if (u.includes('CONCLU')) return `<span class="st-pill sp-concluida">${esc(st)}</span>`;
+      if (u.includes('ANDAMENTO')) return `<span class="st-pill sp-andamento">${esc(st)}</span>`;
+      if (u.includes('PREPAR')) return `<span class="st-pill sp-preparacao">${esc(st)}</span>`;
+      return `<span class="st-pill sp-pendente">${esc(st)}</span>`;
+    }
+
+    function dossierCardClass(st) {
+      const u = (st || '').toUpperCase();
+      if (u.includes('CONCLU')) return 'st-concluida';
+      if (u.includes('ANDAMENTO')) return 'st-andamento';
+      if (u.includes('PREPAR')) return 'st-preparacao';
+      return 'st-pendente';
+    }
+
+    function openTerritoryDossier(key) {
+      const rec = _lastAgg[key];
+      if (!rec) return;
+
+      document.getElementById('drwKicker').textContent = currentLevel === 'fortaleza'
+        ? 'DOSSIÊ RATIFICADO DE BAIRRO · FORTALEZA'
+        : (currentLevel === 'remanejar' ? 'PASSIVO DE REMANEJAMENTO (ABA REMANEJAR)' : 'DOSSIÊ MUNICIPAL RATIFICADO · CEARÁ');
+      document.getElementById('drwTitle').textContent = rec.nome;
+      document.getElementById('drwSubtitle').textContent = currentLevel === 'fortaleza'
+        ? `${rec.regional_atual || rec.sub} · IDH: ${rec.idh != null ? rec.idh.toFixed(3) + ' (' + rec.faixa_idh + ')' : 'Não informado'}`
+        : `Macrorregião Oficial IPECE: ${rec.sub}`;
+
+      document.getElementById('drwDrillFortalezaBtn').style.display = (currentLevel === 'ceara' && normKey(key) === 'FORTALEZA') ? 'inline-block' : 'none';
+
+      const body = document.getElementById('drwBody');
+      if (!rec.items || rec.items.length === 0) {
+        body.innerHTML = `
+          <div class="alert alert-secondary mb-3">
+            <strong><i class="fa-solid fa-compass me-1"></i> Território Sem Turmas Ativas neste Recorte (Estrato de Expansão)</strong><br>
+            <span style="font-size:12px;">Este território integra a malha oficial (${currentLevel === 'fortaleza' ? '121 bairros IPLANFOR' : '184 municípios IBGE'}) e está disponível para priorização de novas turmas ou realocação das demandas pendentes.</span>
+          </div>
+        `;
+      } else if (currentLevel === 'remanejar') {
+        body.innerHTML = rec.items.map(rm => `
+          <div class="turma-dossier st-pendente">
+            <div class="d-flex justify-content-between align-items-start mb-1">
+              <strong style="color:#0b4a8c;">[ID ${esc(rm.id_turma || 'S/ID')}] ${esc(rm.curso)}</strong>
+              ${statusPillHtml(rm.status)}
+            </div>
+            <div style="font-size:12px; color:#334155;">
+              <div><b>Carga Horária:</b> ${esc(rm.carga_horaria)}h · <b>Ano Demanda:</b> ${esc(rm.ano)}</div>
+              ${rm.local ? `<div><b>Local:</b> ${esc(rm.local)}</div>` : ''}
+              ${rm.endereco ? `<div><b>Endereço:</b> ${esc(rm.endereco)}</div>` : ''}
+              ${rm.observacao ? `<div class="rat-alert"><i class="fa-solid fa-triangle-exclamation me-1"></i><b>Diretriz Aba REMANEJAR:</b> ${esc(rm.observacao)}</div>` : ''}
+            </div>
+          </div>
+        `).join('');
+      } else {
+        const summaryHtml = `
+          <div class="row g-2 mb-3 text-center">
+            <div class="col-3"><div class="bg-white border rounded-3 p-2"><div class="fw-black fs-5 text-primary fw-bold">${rec.turmas}</div><div style="font-size:10px;" class="text-muted fw-bold">TURMAS</div></div></div>
+            <div class="col-3"><div class="bg-white border rounded-3 p-2"><div class="fs-5 fw-bold">${rec.inscritos}</div><div style="font-size:10px;" class="text-muted fw-bold">INSCRITOS</div></div></div>
+            <div class="col-3"><div class="bg-white border rounded-3 p-2"><div class="fs-5 fw-bold text-success">${rec.concludentes}</div><div style="font-size:10px;" class="text-muted fw-bold">CONCLUD.</div></div></div>
+            <div class="col-3"><div class="bg-white border rounded-3 p-2"><div class="fs-5 fw-bold" style="color:#ea580c;">${rec.taxa}%</div><div style="font-size:10px;" class="text-muted fw-bold">EFICIÊNCIA</div></div></div>
+          </div>
+        `;
+
+        const cardsHtml = rec.items.map(t => `
+          <div class="turma-dossier ${dossierCardClass(t.status)}">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+              <div>
+                <span class="badge bg-dark me-1">${esc(t.codigo)}</span>
+                <span class="badge bg-light text-dark border">ID ${esc(t.id_turma)}</span>
+                <div class="fw-bold mt-1" style="font-size:13px; color:#0f172a;">${esc(t.curso)} (${t.carga_horaria}h)</div>
+              </div>
+              ${statusPillHtml(t.status)}
+            </div>
+            <div style="font-size:11.8px; color:#334155; line-height:1.45;">
+              ${t.bairro_fortaleza ? `<div><i class="fa-solid fa-city text-primary me-1"></i><b>Bairro:</b> ${esc(t.bairro_fortaleza)} ${t.bairro_idh ? `(IDH ${t.bairro_idh.toFixed(3)})` : ''}</div>` : ''}
+              <div><i class="fa-solid fa-utensils text-secondary me-1"></i><b>Cozinha / UG:</b> ${esc(t.cozinha_ug || '-')} ${t.local ? `— <i>${esc(t.local)}</i>` : ''}</div>
+              ${t.endereco ? `<div><i class="fa-solid fa-location-dot text-danger me-1"></i><b>Endereço:</b> ${esc(t.endereco)}</div>` : ''}
+              <div><i class="fa-solid fa-chalkboard-user text-info me-1"></i><b>Instrutor:</b> ${esc(t.instrutor || 'A definir')} · <b>Horário:</b> ${esc(t.horario || '-')}</div>
+              <div><i class="fa-regular fa-calendar me-1"></i><b>Período:</b> ${esc(t.data_inicio || t.mes_inicio || 'A definir')} até ${esc(t.data_termino || '-')}</div>
+              <div class="mt-1 pt-1 border-top d-flex flex-wrap gap-2" style="font-size:11px;">
+                <span class="badge bg-primary-subtle text-primary-emphasis">Inscritos: ${t.inscritos}</span>
+                <span class="badge bg-success-subtle text-success-emphasis">Concludentes: ${t.concludentes} (${t.taxa_conclusao}%)</span>
+                <span class="badge bg-danger-subtle text-danger-emphasis">Evadidos: ${t.evadidos} · Desist.: ${t.desistentes}</span>
+              </div>
+              <div class="mt-1 d-flex flex-wrap gap-1" style="font-size:10.5px;">
+                ${t.status_fichas ? `<span class="badge bg-light text-dark border">Fichas: ${esc(t.status_fichas)}</span>` : ''}
+                ${t.status_logistico ? `<span class="badge bg-light text-dark border">Logística: ${esc(t.status_logistico)}</span>` : ''}
+                ${t.status_pagamento ? `<span class="badge bg-light text-dark border">Pgto: ${esc(t.status_pagamento)}</span>` : ''}
+                ${t.certificacao ? `<span class="badge bg-light text-dark border">Certif.: ${esc(t.certificacao)} ${t.oficio_certificacao ? '(Of. '+esc(t.oficio_certificacao)+')' : ''}</span>` : ''}
+                ${t.kit ? `<span class="badge bg-light text-dark border">Kit: ${esc(t.kit)} ${t.oficio_kit ? '(Of. '+esc(t.oficio_kit)+')' : ''}</span>` : ''}
+              </div>
+              ${t.ocorrencias_logisticas.map(oc => `<div class="log-alert"><i class="fa-solid fa-truck-ramp-box me-1"></i>Aba Levantamento Logístico: ${esc(oc)}</div>`).join('')}
+              ${t.notas_ratificacao.filter(n => !n.startsWith('Ocorrência Logística')).map(n => `<div class="rat-alert"><i class="fa-solid fa-check-double me-1"></i><b>Nota de Ratificação:</b> ${esc(n)}</div>`).join('')}
+              ${t.checklist_atualizacoes ? `<details class="mt-2" style="font-size:11px;"><summary class="fw-bold text-primary" style="cursor:pointer;">Ver Histórico Completo do Check List</summary><div class="mt-1 p-2 bg-light border rounded text-muted">${esc(t.checklist_atualizacoes)}</div></details>` : ''}
+            </div>
+          </div>
+        `).join('');
+
+        body.innerHTML = summaryHtml + cardsHtml;
+      }
+
+      document.getElementById('drawerBackdrop').style.display = 'block';
+      document.getElementById('detailsDrawer').classList.add('open');
+    }
+
+    function closeDetailsDrawer() {
+      document.getElementById('drawerBackdrop').style.display = 'none';
+      document.getElementById('detailsDrawer').classList.remove('open');
+    }
+
+    // ==================== MODO APRESENTAÇÃO & TOUR AUTOMÁTICO COM ZOOM ====================
+    function togglePresentationMode() {
+      isPresentationMode = !isPresentationMode;
+      document.body.classList.toggle('presentation-active', isPresentationMode);
+      if (!isPresentationMode && tourTimer) toggleAutoTour();
+      setTimeout(() => { map.invalidateSize(); fitCurrentLevel(true); }, 300);
+    }
+
+    function updatePresentationCard(agg, filteredTurmas) {
+      const lvlTitle = currentLevel === 'fortaleza' ? 'Fortaleza — 121 Bairros Estratificados'
+                     : currentLevel === 'remanejar' ? 'Ceará — Passivo de Remanejamento'
+                     : 'Ceará — 184 Municípios & 12 Macrorregiões';
+      document.getElementById('presTitle').textContent = lvlTitle;
+      const totI = filteredTurmas.reduce((s, t) => s + t.inscritos, 0);
+      const totC = filteredTurmas.reduce((s, t) => s + t.concludentes, 0);
+      document.getElementById('presTurmas').textContent = filteredTurmas.length;
+      document.getElementById('presConcl').textContent = totC.toLocaleString('pt-BR');
+      document.getElementById('presTaxa').textContent = totI > 0 ? (totC / totI * 100).toFixed(1).replace('.', ',') + '%' : '0%';
+    }
+
+    function toggleAutoTour() {
+      const btn = document.getElementById('btnAutoTour');
+      const bar = document.getElementById('tourBar');
+      if (tourTimer) {
+        clearInterval(tourTimer);
+        tourTimer = null;
+        btn.classList.remove('active-tour');
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> Tour Zoom';
+        bar.style.width = '0%';
+        return;
+      }
+      if (!isPresentationMode) togglePresentationMode();
+      btn.classList.add('active-tour');
+      btn.innerHTML = '<i class="fa-solid fa-stop"></i> Parar Tour';
+
+      const stops = [
+        { type: 'level', level: 'ceara', msg: 'Panorama Estadual: 45 Municípios ativos em 12 Macrorregiões IPECE' },
+        { type: 'mun', level: 'ceara', key: 'Sobral', msg: 'Polo Sertão de Sobral (Ratificado): Sobral & Região Norte' },
+        { type: 'mun', level: 'ceara', key: 'Juazeiro do Norte', msg: 'Polo Cariri: Juazeiro do Norte, Crato, Santana do Cariri & Várzea Alegre' },
+        { type: 'mun', level: 'ceara', key: 'Caucaia', msg: 'Polo Grande Fortaleza: Caucaia, Maranguape, Aquiraz, Eusébio & Pacajus' },
+        { type: 'level', level: 'fortaleza', msg: 'Expansão Fortaleza: 19 turmas em 14 Bairros cruzados por IDH' }
+      ];
+      tourStep = 0;
+      const execStep = () => {
+        const s = stops[tourStep % stops.length];
+        document.getElementById('presSub').textContent = s.msg;
+        if (s.type === 'level') {
+          closeDetailsDrawer();
+          if (s.level === 'fortaleza' && currentLevel === 'ceara') {
+            expandFortalezaFromCeara();
+          } else {
+            switchLevel(s.level);
+          }
+        } else {
+          if (currentLevel !== s.level) switchLevel(s.level);
+          setTimeout(() => focusAndOpenTerritory(s.key), 350);
+        }
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+        setTimeout(() => { bar.style.transition = 'width 5.2s linear'; bar.style.width = '100%'; }, 60);
+        tourStep++;
+      };
+      execStep();
+      tourTimer = setInterval(execStep, 5500);
+    }
+
+    // ==================== MODAL ADMIN, RATIFICAÇÃO 17 ABAS, KITS & EXPORTAÇÃO ====================
+    let currentAdminTab = 'ratificacao';
+
+    function openAuditModal(tab) {
+      currentAdminTab = tab || 'ratificacao';
+      document.getElementById('adminModal').classList.add('open');
+      switchAdminTab(currentAdminTab);
+    }
+
+    function closeAuditModal() {
+      document.getElementById('adminModal').classList.remove('open');
+    }
+
+    function switchAdminTab(tab) {
+      currentAdminTab = tab;
+      ['Rat','Kits','Estilo','Export'].forEach(k => document.getElementById('tabBtn' + k).classList.remove('active'));
+      const mapBtn = { ratificacao: 'tabBtnRat', kits: 'tabBtnKits', estilo: 'tabBtnEstilo', exportar: 'tabBtnExport' };
+      document.getElementById(mapBtn[tab]).classList.add('active');
+
+      const box = document.getElementById('adminModalBody');
+      const c = DATA.card_ratificado;
+
+      if (tab === 'ratificacao') {
+        const conclCnt = DATA.turmas.filter(t => t.status === 'CONCLUÍDA').length;
+        const execCnt = DATA.turmas.filter(t => t.status === 'CONCLUÍDA' || t.status === 'ANDAMENTO').length;
+        const iniCnt = DATA.turmas.filter(t => t.status.includes('PREPARAÇÃO')).length;
+        const pendCnt = DATA.turmas.filter(t => t.status.includes('PENDENTE')).length;
+        const pctExec = DATA.turmas.length ? (execCnt / DATA.turmas.length * 100).toFixed(1).replace('.', ',') : '0,0';
+        const rats = DATA.ratificacoes_forenses || [];
+        box.innerHTML = `
+          <div class="alert ${DATA.is_demo ? 'alert-warning' : 'alert-success'} py-2 px-3 mb-3" style="font-size:11.8px;">
+            <strong><i class="fa-solid fa-shield-check me-1"></i> ${DATA.is_demo ? 'Resumo Demonstrativo (GitHub Pages — Dados Mockados):' : 'CARD Executivo Reconstruído (Base Importada):'}</strong>
+            <div class="row g-2 mt-1 text-center">
+              <div class="col-4"><div class="bg-white rounded p-1 border"><b>${conclCnt}</b><br><small>Concluídas</small></div></div>
+              <div class="col-4"><div class="bg-white rounded p-1 border"><b>${execCnt} (${pctExec}%)</b><br><small>Exec.+Andamento</small></div></div>
+              <div class="col-4"><div class="bg-white rounded p-1 border"><b>${iniCnt} + ${pendCnt}</b><br><small>A Iniciar + Pend.</small></div></div>
+            </div>
+            <div class="mt-2 small">${esc(c.nota_divergencia_concludentes || '')}<br>${esc(c.nota_rodape_qr2026 || '')}</div>
+          </div>
+
+          <h6 class="fw-bold" style="font-size:12px;">📋 Registro de Consistência (${rats.length} itens)</h6>
+          <div style="max-height:310px; overflow-y:auto;" class="border rounded bg-light p-2">
+            ${rats.length ? rats.map(r => `
+              <div class="bg-white border rounded p-2 mb-1" style="font-size:11.2px;">
+                <div class="d-flex justify-content-between">
+                  <strong>${esc(r.codigo)} (ID ${esc(r.id_turma)}) — ${esc(r.municipio)}</strong>
+                  <span class="badge bg-warning text-dark">${esc(r.tipo)}</span>
+                </div>
+                <div class="text-muted mt-1">De: <code>${esc(r.de)}</code> → Para: <b>${esc(r.para)}</b></div>
+              </div>
+            `).join('') : '<div class="text-muted small p-2">Nenhum apontamento neste arquivo.</div>'}
+          </div>
+        `;
+      } else if (tab === 'kits') {
+        box.innerHTML = `
+          <h6 class="fw-bold" style="font-size:12px;"><i class="fa-solid fa-toolbox me-1 text-primary"></i> Balanço Ratificado de Kits Profissionais (Aba LEVANTAMENTO DE KIT)</h6>
+          <div class="small text-muted mb-2">Meta 2026: <b>480 kits</b> (Entregues 2026: <b>${c.kits_entregues_2026}</b>) · Meta Global 2025+2026: <b>940 kits</b> (Entregues SPS: <b>860 = 91,5%</b>)</div>
+          <table class="table table-sm table-bordered" style="font-size:11.2px;">
+            <thead class="table-light"><tr><th>Tipologia (60h c/ Kit)</th><th>Entregue</th><th>Meta 26</th><th>Resta</th><th>Ofício / Estoque SPS</th></tr></thead>
+            <tbody>
+              ${DATA.kits_2026.map(k => `
+                <tr>
+                  <td class="fw-bold">${esc(k.tipologia)}</td>
+                  <td class="text-success fw-bold">${k.entregue_2026}</td>
+                  <td>${k.meta_entregar_2026}</td>
+                  <td class="${k.resta_entregar_2026 > 0 ? 'text-danger fw-bold' : 'text-muted'}">${k.resta_entregar_2026}</td>
+                  <td>Prop. ${esc(k.proposta)} (SPS: ${k.estoque_sps})</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+
+          <h6 class="fw-bold mt-3" style="font-size:12px;"><i class="fa-solid fa-triangle-exclamation me-1 text-danger"></i> ${DATA.ocorrencias_logisticas.length} Ocorrências Cruzadas (Aba LEVANTAMENTO LOGISTICO)</h6>
+          <div style="max-height:190px; overflow-y:auto;" class="border rounded p-2 bg-light">
+            ${DATA.ocorrencias_logisticas.map(o => `
+              <div class="d-flex justify-content-between border-bottom py-1" style="font-size:11.2px;">
+                <strong>${esc(o.codigo)}</strong>
+                <span class="text-danger fw-semibold">${esc(o.ocorrencia)}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (tab === 'estilo') {
+        box.innerHTML = `
+          <div class="mb-3">
+            <label class="form-label fw-bold">Paleta Coroplética Estratificada</label>
+            <select class="form-select form-select-sm" id="admThemeSel" onchange="applyTheme(this.value)">
+              <option value="classic" ${currentTheme==='classic'?'selected':''}>Azul Executivo IMH (Padrão)</option>
+              <option value="emerald" ${currentTheme==='emerald'?'selected':''}>Esmeralda Ceará Sem Fome</option>
+              <option value="amber" ${currentTheme==='amber'?'selected':''}>Âmbar / Mapa de Calor</option>
+              <option value="night" ${currentTheme==='night'?'selected':''}>Noturno Command Center</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold d-flex justify-content-between">Tamanho da Fonte dos Balões <span id="lblFontVal">11.5px</span></label>
+            <input type="range" class="form-range" min="9" max="18" step="0.5" value="11.5" oninput="document.documentElement.style.setProperty('--label-size', this.value+'px'); document.getElementById('lblFontVal').textContent=this.value+'px';">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold d-flex justify-content-between">Opacidade dos Polígonos <span id="lblOpVal">78%</span></label>
+            <input type="range" class="form-range" min="0.35" max="0.95" step="0.05" value="0.78" oninput="document.documentElement.style.setProperty('--poly-opacity', this.value); document.getElementById('lblOpVal').textContent=Math.round(this.value*100)+'%'; renderAll(false);">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Título Customizado do Painel</label>
+            <div class="input-group input-group-sm">
+              <input type="text" id="admCustomTitle" class="form-control" value="${esc(document.getElementById('mainSystemTitle').textContent)}">
+              <button class="btn btn-primary" onclick="document.getElementById('mainSystemTitle').textContent = document.getElementById('admCustomTitle').value; showToast('Título atualizado!');">Aplicar</button>
+            </div>
+          </div>
+          <button class="btn btn-outline-secondary btn-sm w-100" onclick="manualLabelOffsets={}; localStorage.removeItem('imh_qr_pub_label_coords'); renderBalloonLabels(); showToast('Posições dos balões resetadas!');">
+            <i class="fa-solid fa-arrows-to-dot me-1"></i> Restaurar Posição Original dos Balões Arrastados
+          </button>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="alert alert-info py-2 px-3" style="font-size:11.8px;">
+            <i class="fa-solid fa-cloud-arrow-up me-1"></i> <b>Privacidade GitHub Pages:</b> A página pública inicia com dados <b>mockados de demonstração</b>. Para visualizar seus dados reais sem publicá-los no GitHub, importe seu arquivo <code>.json</code> local abaixo (ele fica apenas na memória do seu navegador).
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Importar Arquivo JSON (.json)</label>
+            <input type="file" class="form-control form-control-sm" accept=".json,application/json" onchange="importCustomJSON(this.files)">
+          </div>
+          <div class="d-grid gap-2 mb-3">
+            <button class="btn btn-success btn-sm fw-bold py-2" onclick="exportRatifiedCSV()">
+              <i class="fa-solid fa-file-csv me-1"></i> Exportar Base Atual (.CSV para Excel)
+            </button>
+            <button class="btn btn-primary btn-sm fw-bold py-2" onclick="exportRatifiedJSON()">
+              <i class="fa-solid fa-file-code me-1"></i> Exportar Base Atual (.JSON Modelo)
+            </button>
+            <button class="btn btn-outline-secondary btn-sm fw-bold py-2" onclick="restoreDemoData()">
+              <i class="fa-solid fa-rotate-left me-1"></i> Restaurar Dados Demonstrativos Padrão
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function applyTheme(theme) {
+      currentTheme = theme;
+      localStorage.setItem('imh_qr_pub_theme', theme);
+      document.body.className = 'theme-' + theme + (isPresentationMode ? ' presentation-active' : '');
+      renderAll(false);
+    }
+
+    function exportRatifiedCSV() {
+      const headers = ['ORDEM','CODIGO','ID_TURMA','CURSO','CARGA_HORARIA','MUNICIPIO','BAIRRO_FORTALEZA','IDH_BAIRRO','MACRORREGIAO_PLANILHA','MACRORREGIAO_RATIFICADA_IPECE','STATUS_PLANILHA','STATUS_RATIFICADO','COZINHA_UG','LOCAL','ENDERECO','INSTRUTOR','DATA_INICIO','DATA_TERMINO','INSCRITOS','CONCLUDENTES','EVADIDOS','DESISTENTES','TAXA_CONCLUSAO_PCT','OCORRENCIAS_LOGISTICAS','NOTAS_RATIFICACAO'];
+      const lines = [headers.join(';')];
+      DATA.turmas.forEach(t => {
+        const row = [
+          t.ordem, t.codigo, t.id_turma, t.curso, t.carga_horaria, t.municipio, t.bairro_fortaleza,
+          t.bairro_idh ?? '', t.macrorregiao_planilha, t.macrorregiao, t.status_planilha, t.status,
+          t.cozinha_ug, t.local, t.endereco, t.instrutor, t.data_inicio, t.data_termino,
+          t.inscritos, t.concludentes, t.evadidos, t.desistentes, t.taxa_conclusao,
+          t.ocorrencias_logisticas.join(' | '), t.notas_ratificacao.join(' | ')
+        ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`);
+        lines.push(row.join(';'));
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'IMH_QR_2026_Termo_02_2025_RATIFICADO.csv';
+      a.click();
+      showToast('CSV Ratificado exportado com sucesso!');
+    }
+
+    function exportRatifiedJSON() {
+      const blob = new Blob([JSON.stringify(DATA, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'mapa_imh_qr_2026_ratificado.json';
+      a.click();
+      showToast('JSON Estratificado exportado!');
+    }
+
+    function importCustomJSON(files) {
+      if (!files || !files[0]) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed.turmas || !parsed.municipios) throw new Error('Formato inválido: o JSON precisa conter "turmas" e "municipios".');
+          DATA = parsed;
+          DATA.is_demo = false;
+          populateFilters();
+          renderAll(true);
+          closeAuditModal();
+          showToast(`JSON importado localmente: ${DATA.turmas.length} turmas carregadas!`);
+        } catch (err) {
+          alert('Erro ao importar JSON: ' + err.message);
+        }
+      };
+      reader.readAsText(files[0]);
+    }
+
+    function restoreDemoData() {
+      if (!DEFAULT_DEMO_DATA) return;
+      DATA = JSON.parse(JSON.stringify(DEFAULT_DEMO_DATA));
+      DATA.is_demo = true;
+      populateFilters();
+      renderAll(true);
+      closeAuditModal();
+      showToast('Modo Demonstração Pública restaurado.');
+    }
+
+    // ==================== BOOTSTRAP DA APLICAÇÃO ====================
+    function populateFilters() {
+      const fill = (id, arr, firstText) => {
+        const sel = document.getElementById(id);
+        sel.innerHTML = `<option value="">${firstText}</option>`;
+        [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')).forEach(v => {
+          const o = document.createElement('option');
+          o.value = v; o.textContent = v;
+          sel.appendChild(o);
+        });
+      };
+      const uniqueMacros = [...new Set(DATA.turmas.map(t => t.macrorregiao).filter(Boolean))].length;
+      const uniqueCursos = [...new Set(DATA.turmas.map(t => t.curso).filter(Boolean))].length;
+      fill('filterMacro', DATA.turmas.map(t => t.macrorregiao), `Todas Macrorregiões (${uniqueMacros})`);
+      fill('filterStatus', DATA.turmas.map(t => t.status), 'Todos os Status');
+      fill('filterCurso', DATA.turmas.map(t => t.curso), `Todos os Cursos (${uniqueCursos})`);
+
+      const ratsCount = (DATA.ratificacoes_forenses || []).length;
+      document.getElementById('topRatCount').textContent = ratsCount;
+      const isDemo = !!DATA.is_demo;
+      document.getElementById('btnRestoreDemo').style.display = isDemo ? 'none' : 'inline-flex';
+      document.getElementById('ribbonModeText').innerHTML = isDemo
+        ? '<i class="fa-solid fa-globe me-1" style="color:#fde047;"></i> Demonstração Pública (GitHub)'
+        : '<i class="fa-solid fa-check-double me-1" style="color:#4ade80;"></i> JSON Carregado Localmente';
+      const pill = document.getElementById('ribbonMeta');
+      pill.textContent = isDemo ? `DEMO (${DATA.turmas.length})` : `${DATA.turmas.length} Turmas`;
+      pill.style.background = isDemo ? '#f59e0b' : '#10b981';
+    }
+
+    async function boot() {
+      document.body.className = 'theme-' + currentTheme;
+      initLeafletMap();
+
+      // Load mocked demo data by default (works on GitHub Pages AND local file://)
+      if (window.IMH_QR_DATA) {
+        DATA = window.IMH_QR_DATA;
+      } else {
+        DATA = await fetch('dados_demo.json').then(r => r.json());
+      }
+      DEFAULT_DEMO_DATA = JSON.parse(JSON.stringify(DATA));
+
+      if (window.IMH_GEOJSON_BUNDLE) {
+        GEO = window.IMH_GEOJSON_BUNDLE;
+      } else {
+        const [ce, ft] = await Promise.all([
+          fetch('data/geojson/ceara-municipios.geojson').then(r => r.json()),
+          fetch('data/geojson/fortaleza-bairros.geojson').then(r => r.json())
+        ]);
+        GEO = { ceara: ce, fortaleza: ft };
+      }
+
+      populateFilters();
+      switchLevel('ceara');
+    }
+
+    window.addEventListener('DOMContentLoaded', boot);
+  </script>
+</body>
+</html>
