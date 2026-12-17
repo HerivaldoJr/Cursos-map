@@ -290,6 +290,45 @@
     .leg-swatch { width: 15px; height: 15px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.18); flex-shrink: 0; }
     .leg-count { font-size: 10.5px; font-weight: 800; color: #475569; background: #f1f5f9; padding: 1px 6px; border-radius: 999px; }
 
+    /* LEGENDA ESTILO OFICIAL PDF (14 REGIÕES DE PLANEJAMENTO IPECE) */
+    .strat-legend.pdf-style { padding: 10px 12px; min-width: 280px; max-width: 345px; max-height: calc(100vh - 90px) !important; }
+    .strat-legend.pdf-style .leg-item { padding: 2.5px 6px; font-size: 11.2px; }
+    .pdf-leg-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+    .pdf-leg-main-title { font-size: 15px; font-weight: 900; color: #0f172a; letter-spacing: -0.2px; text-transform: none; }
+    .pdf-sede-row {
+      display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 7px;
+      font-size: 12px; font-weight: 600; color: #1e293b; cursor: pointer; margin-bottom: 4px;
+      border: 1px dashed transparent; transition: all 0.15s;
+    }
+    .pdf-sede-row:hover { background: #f1f5f9; }
+    .pdf-sede-row.active-sede { background: #eff6ff; border-color: #93c5fd; color: #0b4a8c; font-weight: 800; }
+    .pdf-sede-glyph {
+      width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #0f172a; background: #fff;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .pdf-sede-glyph::after { content: ''; width: 4.5px; height: 4.5px; border-radius: 50%; background: #0f172a; }
+    .pdf-reg-subtitle {
+      font-size: 12px; font-weight: 800; color: #0f172a; text-align: center;
+      padding: 4px 0 6px; margin-bottom: 4px; border-bottom: 1px solid #e2e8f0;
+    }
+    .pdf-code-swatch {
+      min-width: 36px; height: 20px; border: 1px solid #0f172a; border-radius: 2px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 900; color: #0f172a; flex-shrink: 0;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .pdf-code-swatch.dark-bg { color: #ffffff; }
+    .sede-dot-wrap { background: transparent !important; border: none !important; pointer-events: none !important; }
+    .sede-dot-icon {
+      width: 8px; height: 8px; border-radius: 50%; border: 1.3px solid #0f172a; background: rgba(255,255,255,0.92);
+      display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%);
+    }
+    .sede-dot-icon::after { content: ''; width: 2.8px; height: 2.8px; border-radius: 50%; background: #0f172a; }
+    .clean-hide { display: none !important; }
+    .cfg-panel-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+    .cfg-switch-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #e2e8f0; font-size: 12px; }
+    .cfg-switch-row:last-child { border-bottom: none; }
+
     /* ==================== TOP-RIGHT FLOATING ACTION BAR ==================== */
     .top-floating-bar {
       position: fixed; top: 14px; right: 16px; z-index: 1000;
@@ -406,14 +445,17 @@
     <button class="fab-pill" id="btnRestoreDemo" style="display:none; background:#eff6ff; color:#1e40af; border-color:#bfdbfe;" onclick="restoreDemoData()" title="Voltar para a base demonstrativa padrão">
       <i class="fa-solid fa-rotate-left"></i> Voltar Demo
     </button>
-    <button class="fab-pill warn-pill" onclick="openAuditModal('ratificacao')" title="Ver consistência e resumo da base carregada">
+    <button class="fab-pill warn-pill" data-top-extra="1" onclick="openAuditModal('ratificacao')" title="Ver consistência e resumo da base carregada">
       <i class="fa-solid fa-clipboard-check"></i> Consistência (<span id="topRatCount">0</span>)
     </button>
-    <button class="fab-pill" onclick="togglePresentationMode()" id="btnPresMode">
+    <button class="fab-pill" data-top-extra="1" onclick="togglePresentationMode()" id="btnPresMode">
       <i class="fa-solid fa-tv"></i> Apresentação
     </button>
-    <button class="fab-pill" onclick="toggleAutoTour()" id="btnAutoTour">
+    <button class="fab-pill" data-top-extra="1" onclick="toggleAutoTour()" id="btnAutoTour">
       <i class="fa-solid fa-play"></i> Tour Zoom
+    </button>
+    <button class="fab-pill" id="btnRestoreLegend" style="display:none; background:#fffbeb; color:#92400e; border-color:#fde68a;" onclick="setUiOption('showLegend', true)" title="Reexibir a Legenda de Filtro das 14 Regiões">
+      <i class="fa-solid fa-list-check"></i> Legenda
     </button>
     <button class="fab-pill primary-pill" onclick="openAuditModal('estilo')">
       <i class="fa-solid fa-sliders"></i> Config &amp; JSON
@@ -470,7 +512,7 @@
 
     <div class="sidebar-content">
       <!-- CONTADOR PRINCIPAL -->
-      <div class="total-counter">
+      <div class="total-counter" id="heroTotalCounter">
         <div class="d-flex justify-content-between align-items-center">
           <div class="total-label" id="heroLabel">Métrica Estratificada — Ceará</div>
           <span class="badge bg-primary" id="heroCoverageBadge" style="font-size:10px;">45/184 Municípios</span>
@@ -480,7 +522,7 @@
       </div>
 
       <!-- 4 MINI KPIS RATIFICADOS -->
-      <div class="mini-kpi-row">
+      <div class="mini-kpi-row" id="miniKpiRow">
         <div class="mini-kpi" title="Turmas Concluídas (CARD #REF! corrigido = 64)">
           <div class="mk-v text-success" id="mkConcluidas">64</div>
           <div class="mk-l">Concluídas</div>
@@ -501,16 +543,18 @@
 
       <!-- SELETOR DE EIXO DE ESTRATIFICAÇÃO COROPLÉTICA & FILTROS DE STATUS -->
       <div class="ctrl-card">
-        <div class="ctrl-title">
-          <span><i class="fa-solid fa-filter me-1 text-primary"></i> Filtro por Situação das Turmas</span>
-          <button class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:10.5px; font-weight:700;" onclick="resetAllFilters()">Limpar Tudo</button>
-        </div>
-        <div class="status-pills-grid" id="statusPillsGrid">
-          <button class="st-chip st-full active" data-st="" onclick="setQuickStatus('')">Todas as Turmas <span id="pillCntAll">79</span></button>
-          <button class="st-chip st-exec" data-st="CONCLUÍDA" onclick="setQuickStatus('CONCLUÍDA')">✅ Executadas <span id="pillCntExec">64</span></button>
-          <button class="st-chip st-and" data-st="ANDAMENTO" onclick="setQuickStatus('ANDAMENTO')">🔥 Em Andamento <span id="pillCntAnd">3</span></button>
-          <button class="st-chip st-ini" data-st="PREPARAÇÃO PRA INICIAR" onclick="setQuickStatus('PREPARAÇÃO PRA INICIAR')">⏳ Prev. a Iniciar <span id="pillCntIni">2</span></button>
-          <button class="st-chip st-pen" data-st="PENDENTE FICHAS / REMANEJADA" onclick="setQuickStatus('PENDENTE FICHAS / REMANEJADA')">📋 Pend. Fichas <span id="pillCntPen">10</span></button>
+        <div id="statusPillsWrap">
+          <div class="ctrl-title">
+            <span><i class="fa-solid fa-filter me-1 text-primary"></i> Filtro por Situação das Turmas</span>
+            <button class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:10.5px; font-weight:700;" onclick="resetAllFilters()">Limpar Tudo</button>
+          </div>
+          <div class="status-pills-grid" id="statusPillsGrid">
+            <button class="st-chip st-full active" data-st="" onclick="setQuickStatus('')">Todas as Turmas <span id="pillCntAll">79</span></button>
+            <button class="st-chip st-exec" data-st="CONCLUÍDA" onclick="setQuickStatus('CONCLUÍDA')">✅ Executadas <span id="pillCntExec">64</span></button>
+            <button class="st-chip st-and" data-st="ANDAMENTO" onclick="setQuickStatus('ANDAMENTO')">🔥 Em Andamento <span id="pillCntAnd">3</span></button>
+            <button class="st-chip st-ini" data-st="PREPARAÇÃO PRA INICIAR" onclick="setQuickStatus('PREPARAÇÃO PRA INICIAR')">⏳ Prev. a Iniciar <span id="pillCntIni">2</span></button>
+            <button class="st-chip st-pen" data-st="PENDENTE FICHAS / REMANEJADA" onclick="setQuickStatus('PENDENTE FICHAS / REMANEJADA')">📋 Pend. Fichas <span id="pillCntPen">10</span></button>
+          </div>
         </div>
 
         <div class="ctrl-title mt-2">
@@ -592,7 +636,7 @@
       </div>
 
       <!-- TABELA TERRITORIAL COM CORTE COM CURSOS vs SEM COBERTURA -->
-      <div class="ctrl-card">
+      <div class="ctrl-card" id="territoryTableCard">
         <div class="ctrl-title">
           <span id="tableTitle"><i class="fa-solid fa-table-list me-1"></i> Municípios Estratificados</span>
           <span class="text-muted" id="tableCountBadge" style="font-size:10px;">45 itens</span>
@@ -618,13 +662,32 @@
     </div>
   </aside>
 
-  <!-- ==================== 6. LEGENDA COROPLÉTICA INTERATIVA (CLICÁVEL POR ESTRATO) ==================== -->
+  <!-- ==================== 6. LEGENDA COROPLÉTICA INTERATIVA (CLICÁVEL POR ESTRATO / PDF IPECE) ==================== -->
   <div class="strat-legend" id="stratLegend">
-    <h6>
-      <span id="legendTitle">Estratificação Territorial</span>
-      <button id="btnClearStratum" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:10px; display:none;" onclick="setActiveStratum(null)">Todos</button>
-    </h6>
-    <div class="leg-sub">Clique em um estrato para isolar os polígonos no mapa</div>
+    <div id="legendHeaderStd">
+      <h6>
+        <span id="legendTitle">Estratificação Territorial</span>
+        <span class="d-flex align-items-center gap-2">
+          <button id="btnClearStratum" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:10px; display:none;" onclick="setActiveStratum(null)">Todas</button>
+          <button class="btn btn-link btn-sm p-0 text-muted text-decoration-none" style="font-size:12px;" onclick="setUiOption('showLegend', false)" title="Ocultar Legenda (reative em Configurações)"><i class="fa-solid fa-xmark"></i></button>
+        </span>
+      </h6>
+      <div class="leg-sub" id="legendSubText">Clique em um estrato para isolar os polígonos no mapa</div>
+    </div>
+    <div id="legendHeaderPdf" style="display:none;">
+      <div class="pdf-leg-top">
+        <span class="pdf-leg-main-title">Legenda</span>
+        <span class="d-flex align-items-center gap-2">
+          <button id="btnClearStratumPdf" class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" style="font-size:10.5px; display:none;" onclick="setActiveStratum(null)">Todas (14)</button>
+          <button class="btn btn-link btn-sm p-0 text-muted text-decoration-none" style="font-size:12px;" onclick="setUiOption('showLegend', false)" title="Ocultar Legenda (reative em Configurações)"><i class="fa-solid fa-xmark"></i></button>
+        </span>
+      </div>
+      <div class="pdf-sede-row" id="pdfSedeToggleRow" onclick="setUiOption('showSedes', !uiConfig.showSedes)" title="Clique para mostrar/ocultar os pontos de Sede Municipal (⊙) no mapa">
+        <span class="pdf-sede-glyph"></span>
+        <span>Sede municipal</span>
+      </div>
+      <div class="pdf-reg-subtitle">Regiões de Planejamento</div>
+    </div>
     <div id="legendItems"></div>
   </div>
 
@@ -650,15 +713,15 @@
   <!-- ==================== 8. PAINEL ADMIN, RATIFICAÇÃO 17 ABAS & EXPORTAÇÃO ==================== -->
   <div class="admin-modal" id="adminModal">
     <div class="admin-hdr">
-      <h6 style="margin:0; font-weight:800;"><i class="fa-solid fa-screwdriver-wrench me-2 text-warning"></i>Administração, Ratificação &amp; Exportação</h6>
+      <h6 style="margin:0; font-weight:800;"><i class="fa-solid fa-sliders me-2 text-warning"></i>Configurações, Consistência &amp; JSON</h6>
       <button class="btn btn-sm btn-outline-light py-0 px-2" onclick="closeAuditModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
-    <div class="px-3 pt-2 bg-light border-bottom">
-      <ul class="nav nav-pills nav-fill mb-2" style="font-size:11.5px; font-weight:700;">
-        <li class="nav-item"><button class="nav-link active py-1" id="tabBtnRat" onclick="switchAdminTab('ratificacao')">Ratificação (17 Abas)</button></li>
-        <li class="nav-item"><button class="nav-link py-1" id="tabBtnKits" onclick="switchAdminTab('kits')">Kits &amp; Logística</button></li>
-        <li class="nav-item"><button class="nav-link py-1" id="tabBtnEstilo" onclick="switchAdminTab('estilo')">Estilo &amp; Balões</button></li>
-        <li class="nav-item"><button class="nav-link py-1" id="tabBtnExport" onclick="switchAdminTab('exportar')">Importar/Exportar</button></li>
+    <div class="px-2 pt-2 bg-light border-bottom">
+      <ul class="nav nav-pills nav-fill flex-nowrap mb-2" style="font-size:11px; font-weight:700; gap:3px;">
+        <li class="nav-item"><button class="nav-link active py-1 px-2 text-nowrap" id="tabBtnRat" onclick="switchAdminTab('ratificacao')">Consistência</button></li>
+        <li class="nav-item"><button class="nav-link py-1 px-2 text-nowrap" id="tabBtnKits" onclick="switchAdminTab('kits')">Kits</button></li>
+        <li class="nav-item"><button class="nav-link py-1 px-2 text-nowrap" id="tabBtnEstilo" onclick="switchAdminTab('estilo')">Tela &amp; Módulos</button></li>
+        <li class="nav-item"><button class="nav-link py-1 px-2 text-nowrap" id="tabBtnExport" onclick="switchAdminTab('exportar')">JSON / CSV</button></li>
       </ul>
     </div>
     <div class="admin-body" id="adminModalBody"></div>
@@ -683,15 +746,96 @@
     let macroBordersLayer = null;
     let macroBadgesLayer = null;
     let cityNamesLayer = null;
+    let sedesLayer = null;
     let labelsLayer = null;
     let passivoLayer = null;
 
     let currentLevel = 'ceara'; // 'ceara' | 'fortaleza' | 'remanejar'
-    let currentMetric = 'turmas';
+    let currentMetric = 'macro14';
     let coverageSplit = 'active'; // 'active' | 'gap' | 'all'
     let activeStratumIdx = null;
     let currentTheme = localStorage.getItem('imh_qr_pub_theme') || 'classic';
     let manualLabelOffsets = JSON.parse(localStorage.getItem('imh_qr_pub_label_coords') || '{}');
+    const UI_CONFIG_KEY = 'imh_qr_pub_ui_config_v1';
+    const DEFAULT_UI_CONFIG = {
+      showLegend: true,
+      showSedes: false,
+      showStatusPills: true,
+      showKpis: true,
+      showStatsBox: true,
+      showTable: true,
+      showTopExtras: true,
+      startMacro14: true
+    };
+    let uiConfig = Object.assign({}, DEFAULT_UI_CONFIG, JSON.parse(localStorage.getItem(UI_CONFIG_KEY) || '{}'));
+
+    function saveUiConfig() {
+      localStorage.setItem(UI_CONFIG_KEY, JSON.stringify(uiConfig));
+    }
+
+    function applyUiConfig() {
+      const toggleHide = (id, show) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('clean-hide', !show);
+      };
+      toggleHide('stratLegend', uiConfig.showLegend);
+      toggleHide('statusPillsWrap', uiConfig.showStatusPills);
+      toggleHide('heroTotalCounter', uiConfig.showKpis);
+      toggleHide('miniKpiRow', uiConfig.showKpis);
+      toggleHide('statAnalysisBox', uiConfig.showStatsBox);
+      toggleHide('territoryTableCard', uiConfig.showTable);
+      document.querySelectorAll('.top-floating-bar [data-top-extra="1"]').forEach(el => {
+        el.classList.toggle('clean-hide', !uiConfig.showTopExtras);
+      });
+      const restLeg = document.getElementById('btnRestoreLegend');
+      if (restLeg) restLeg.style.display = uiConfig.showLegend ? 'none' : 'inline-flex';
+      const sedeRow = document.getElementById('pdfSedeToggleRow');
+      if (sedeRow) sedeRow.classList.toggle('active-sede', !!uiConfig.showSedes);
+      renderSedesLayer();
+    }
+
+    function setUiOption(key, val) {
+      uiConfig[key] = !!val;
+      saveUiConfig();
+      if (key === 'startMacro14') {
+        currentMetric = uiConfig.startMacro14 ? 'macro14' : 'turmas';
+        const sel = document.getElementById('metricSelect');
+        if (sel) sel.value = currentMetric;
+        const mBtn = document.getElementById('btnMacro14View');
+        if (mBtn) mBtn.classList.toggle('primary-pill', currentMetric === 'macro14');
+        activeStratumIdx = null;
+        renderAll(false);
+      }
+      applyUiConfig();
+      if (document.getElementById('adminModal').classList.contains('open')) {
+        switchAdminTab('estilo');
+      }
+    }
+
+    function applyCleanPreset(isClean) {
+      if (isClean) {
+        uiConfig.showLegend = true;
+        uiConfig.showStatusPills = false;
+        uiConfig.showKpis = false;
+        uiConfig.showStatsBox = false;
+        uiConfig.showTable = false;
+        uiConfig.showTopExtras = false;
+        showToast('Modo Limpo ativado: foco no Mapa + Legenda IPECE!');
+      } else {
+        uiConfig.showLegend = true;
+        uiConfig.showStatusPills = true;
+        uiConfig.showKpis = true;
+        uiConfig.showStatsBox = true;
+        uiConfig.showTable = true;
+        uiConfig.showTopExtras = true;
+        showToast('Painel Analítico Completo ativado!');
+      }
+      saveUiConfig();
+      applyUiConfig();
+      if (document.getElementById('adminModal').classList.contains('open')) {
+        switchAdminTab('estilo');
+      }
+    }
     let isPresentationMode = false;
     let tourTimer = null;
     let tourStep = 0;
@@ -736,9 +880,12 @@
         const list = (DATA && DATA.macrorregioes_14) ? DATA.macrorregioes_14 : [];
         return list.map((mr, i) => ({
           idx: i,
+          codigo: mr.codigo,
+          shortName: mr.nome,
           macroUpper: mr.nome_upper,
           label: `${mr.codigo} — ${mr.nome}`,
           color: mr.cor,
+          isDark: mr.codigo === '07',
           test: (v, rec) => rec && rec.macrorregiao === mr.nome_upper
         }));
       }
@@ -959,6 +1106,7 @@
 
       L.control.layers(baseLayers, {}, { position: 'bottomleft', collapsed: true }).addTo(map);
       macroBordersLayer = L.layerGroup().addTo(map);
+      sedesLayer = L.layerGroup().addTo(map);
       cityNamesLayer = L.layerGroup().addTo(map);
       macroBadgesLayer = L.layerGroup().addTo(map);
       labelsLayer = L.layerGroup().addTo(map);
@@ -986,10 +1134,13 @@
         document.getElementById('metricSelect').value = 'turmas';
         currentMetric = 'turmas';
       }
-      if (!isFt && (currentMetric === 'idh' || currentMetric === 'prioridade_idh')) {
-        document.getElementById('metricSelect').value = 'turmas';
-        currentMetric = 'turmas';
+      if (!isFt && (currentMetric === 'idh' || currentMetric === 'prioridade_idh' || (uiConfig.startMacro14 && currentMetric === 'turmas'))) {
+        const tgt = uiConfig.startMacro14 ? 'macro14' : 'turmas';
+        document.getElementById('metricSelect').value = tgt;
+        currentMetric = tgt;
       }
+      const mBtnSw = document.getElementById('btnMacro14View');
+      if (mBtnSw) mBtnSw.classList.toggle('primary-pill', currentMetric === 'macro14');
 
       if (level === 'ceara' || level === 'remanejar') {
         document.getElementById('chkCityNames').checked = true;
@@ -1023,6 +1174,8 @@
         document.getElementById('chkMacroBorders').checked = true;
       }
       activeStratumIdx = null;
+      const mBtnQ = document.getElementById('btnMacro14View');
+      if (mBtnQ) mBtnQ.classList.toggle('primary-pill', currentMetric === 'macro14');
       renderAll(false);
     }
 
@@ -1054,6 +1207,8 @@
         mBtn.classList.toggle('primary-pill', currentMetric === 'macro14');
       }
       activeStratumIdx = null;
+      const mBtnQ = document.getElementById('btnMacro14View');
+      if (mBtnQ) mBtnQ.classList.toggle('primary-pill', currentMetric === 'macro14');
       renderAll(false);
     }
 
@@ -1062,13 +1217,14 @@
       document.getElementById('filterStatus').value = '';
       document.getElementById('filterCurso').value = '';
       document.getElementById('filterSearch').value = '';
-      document.getElementById('metricSelect').value = 'turmas';
+      const defaultM = (currentLevel !== 'fortaleza' && uiConfig.startMacro14) ? 'macro14' : 'turmas';
+      document.getElementById('metricSelect').value = defaultM;
       document.querySelectorAll('#statusPillsGrid .st-chip').forEach(btn => {
         btn.classList.toggle('active', (btn.getAttribute('data-st') || '') === '');
       });
       const mBtn = document.getElementById('btnMacro14View');
-      if (mBtn) mBtn.classList.remove('primary-pill');
-      currentMetric = 'turmas';
+      if (mBtn) mBtn.classList.toggle('primary-pill', defaultM === 'macro14');
+      currentMetric = defaultM;
       activeStratumIdx = null;
       coverageSplit = 'active';
       renderAll(true);
@@ -1227,9 +1383,29 @@
       renderStratLegend(strata, stratumCounts);
       renderTerritoryTable(agg, strata);
       renderMacro14Overlay();
+      renderSedesLayer();
       renderCityNameLabels();
       renderBalloonLabels();
       updatePresentationCard(agg, filteredTurmas);
+      applyUiConfig();
+    }
+
+    // ==================== SEDES MUNICIPAIS (⊙ DO PDF OFICIAL) ====================
+    function renderSedesLayer() {
+      if (!sedesLayer) return;
+      sedesLayer.clearLayers();
+      if (!uiConfig.showSedes || currentLevel === 'fortaleza') return;
+
+      Object.values(_lastAgg).forEach(rec => {
+        if (!rec.coord || rec.coord.length < 2) return;
+        if (activeStratumIdx !== null && rec._stratum && rec._stratum.idx !== activeStratumIdx) return;
+        const icon = L.divIcon({
+          className: 'sede-dot-wrap',
+          html: `<div class="sede-dot-icon" title="Sede municipal: ${esc(rec.nome)}"></div>`,
+          iconSize: [10, 10]
+        });
+        sedesLayer.addLayer(L.marker(rec.coord, { icon, interactive: false }));
+      });
     }
 
     // ==================== CONTORNOS & SELOS DAS 14 MACRORREGIÕES IPECE ====================
@@ -1354,7 +1530,10 @@
 
     // ==================== KPIS, ESTATÍSTICA & QUARTIS ====================
     function updateKPIsAndStats(agg, filteredTurmas) {
-      const allTerr = Object.values(agg);
+      let allTerr = Object.values(agg);
+      if (activeStratumIdx !== null) {
+        allTerr = allTerr.filter(r => r._stratum && r._stratum.idx === activeStratumIdx);
+      }
       const activeTerr = allTerr.filter(r => r.turmas > 0);
       const totalTerrCount = allTerr.length;
 
@@ -1440,9 +1619,16 @@
     }
 
     function renderStratLegend(strata, counts) {
+      const isPdf = (currentMetric === 'macro14' && currentLevel !== 'fortaleza');
+      const legEl = document.getElementById('stratLegend');
+      legEl.classList.toggle('wide-legend', isPdf);
+      legEl.classList.toggle('pdf-style', isPdf);
+      document.getElementById('legendHeaderStd').style.display = isPdf ? 'none' : 'block';
+      document.getElementById('legendHeaderPdf').style.display = isPdf ? 'block' : 'none';
+
       const titles = {
         turmas: 'Densidade de Turmas (E1–E5)',
-        macro14: '14 Regiões de Planejamento IPECE',
+        macro14: 'Regiões de Planejamento',
         inscritos: 'Alunos Inscritos por Polo',
         concludentes: 'Concludentes Certificados',
         taxa: 'Taxa de Conclusão (%)',
@@ -1454,7 +1640,28 @@
       };
       document.getElementById('legendTitle').textContent = titles[currentMetric] || 'Estratificação Territorial';
       document.getElementById('btnClearStratum').style.display = activeStratumIdx !== null ? 'inline' : 'none';
-      document.getElementById('stratLegend').classList.toggle('wide-legend', currentMetric === 'macro14');
+      const clearPdf = document.getElementById('btnClearStratumPdf');
+      if (clearPdf) clearPdf.style.display = activeStratumIdx !== null ? 'inline' : 'none';
+
+      const sedeRow = document.getElementById('pdfSedeToggleRow');
+      if (sedeRow) sedeRow.classList.toggle('active-sede', !!uiConfig.showSedes);
+
+      if (isPdf) {
+        document.getElementById('legendItems').innerHTML = strata.map(s => {
+          const isAct = activeStratumIdx === s.idx;
+          const isDim = activeStratumIdx !== null && !isAct;
+          return `
+            <div class="leg-item ${isAct ? 'active-stratum' : ''} ${isDim ? 'dimmed' : ''}" onclick="setActiveStratum(${s.idx})" title="Clique para filtrar ${esc(s.shortName)} (${counts[s.idx] || 0} turmas)">
+              <div class="d-flex align-items-center gap-2">
+                <span class="pdf-code-swatch ${s.isDark ? 'dark-bg' : ''}" style="background:${s.color};">${esc(s.codigo)}</span>
+                <span style="color:#0f172a;">${esc(s.shortName)}</span>
+              </div>
+              <span class="leg-count">${counts[s.idx] || 0}</span>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
 
       document.getElementById('legendItems').innerHTML = strata.map(s => {
         const isAct = activeStratumIdx === s.idx;
@@ -1787,7 +1994,37 @@
           </div>
         `;
       } else if (tab === 'estilo') {
+        const cfgRow = (key, label) => `
+          <div class="cfg-switch-row">
+            <label class="mb-0 fw-semibold" for="cfg_${key}" style="cursor:pointer;">${label}</label>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="cfg_${key}" ${uiConfig[key] ? 'checked' : ''} onchange="setUiOption('${key}', this.checked)">
+            </div>
+          </div>
+        `;
         box.innerHTML = `
+          <div class="cfg-panel-box">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="fw-bold" style="font-size:12px; color:#0b4a8c;"><i class="fa-solid fa-sliders me-1"></i> Habilitar / Desabilitar Elementos (Modo Limpo)</span>
+            </div>
+            <div class="d-flex gap-2 mb-2">
+              <button class="btn btn-sm btn-outline-primary flex-fill fw-bold" style="font-size:11px;" onclick="applyCleanPreset(true)">
+                🎯 Modo Limpo (Só Mapa + Legenda)
+              </button>
+              <button class="btn btn-sm btn-outline-success flex-fill fw-bold" style="font-size:11px;" onclick="applyCleanPreset(false)">
+                📊 Modo Analítico Completo
+              </button>
+            </div>
+            ${cfgRow('startMacro14', '🗺️ Modalidade 14 Regiões IPECE (Cores do PDF Oficial)')}
+            ${cfgRow('showLegend', '📋 Mostrar Legenda Flutuante (Filtro no Mapa)')}
+            ${cfgRow('showSedes', '⊙ Mostrar Pontos de Sede Municipal (184 sedes)')}
+            ${cfgRow('showStatusPills', '🏷️ Mostrar Botões Rápidos de Situação')}
+            ${cfgRow('showKpis', '🔢 Mostrar Card Principal & 4 Mini-KPIs')}
+            ${cfgRow('showStatsBox', '📈 Mostrar Card de Quartis & Top 5 Polos')}
+            ${cfgRow('showTable', '📑 Mostrar Tabela de Municípios / Bairros')}
+            ${cfgRow('showTopExtras', '✨ Mostrar Botões Extras do Topo (Consistência / Tour)')}
+          </div>
+
           <div class="mb-3">
             <label class="form-label fw-bold">Paleta Coroplética Estratificada</label>
             <select class="form-select form-select-sm" id="admThemeSel" onchange="applyTheme(this.value)">
@@ -1964,6 +2201,10 @@
       }
 
       populateFilters();
+      currentMetric = uiConfig.startMacro14 ? 'macro14' : 'turmas';
+      document.getElementById('metricSelect').value = currentMetric;
+      const mBtn = document.getElementById('btnMacro14View');
+      if (mBtn) mBtn.classList.toggle('primary-pill', currentMetric === 'macro14');
       switchLevel('ceara');
     }
 

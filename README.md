@@ -1,12 +1,15 @@
-# 🗺️ Mapa Estratificado — Qualificação e Renda (Edição Pública GitHub Pages v2.2)
+# 🗺️ Mapa Estratificado — Qualificação e Renda (Edição Pública GitHub Pages v2.3)
 
-Versão pública e aberta (**sem senha**, **sem backend** e com **dados demonstrativos mockados**) pronta para publicação direta no **GitHub Pages**, já atualizada com os **filtros rápidos por situação**, **184 nomes dos municípios visíveis**, **14 Regiões de Planejamento IPECE (`01` a `14`)** e **expansão dinâmica de Fortaleza (121 bairros)** — além do importador local de arquivos `.json` caso deseje visualizar sua base real somente na memória do seu navegador.
+Versão pública e aberta (**sem senha**, **sem backend** e com **dados demonstrativos mockados**) pronta para publicação direta no **GitHub Pages**, já atualizada com:
+- **Legenda Oficial IPECE (`01` a `14`)** como filtro clicável com as **cores exatas do PDF oficial** e marcador opcional **`⊙ Sede municipal` (184 sedes)**;
+- **Configurações de Modo Limpo (`Config & JSON` → `Tela & Módulos`)** com atalho **`Modo Limpo (Só Mapa + Legenda)`** e chaves individuais para habilitar/desabilitar KPIs, quartis, tabela e botões do topo;
+- **184 nomes dos municípios visíveis**, **filtros rápidos por situação**, **expansão dinâmica de Fortaleza (121 bairros)** e importação local de `.json` somente na memória do navegador.
 
 ---
 
 ## 🚀 Como Subir para o GitHub Pages (3 Passos)
-1. Crie um repositório no GitHub (ex.: `mapa-qualificacao-renda-imh`).
-2. Envie **apenas o conteúdo desta pasta `Mapa_IMH_GitHub_Publico/`**:
+1. Crie ou conecte seu repositório no GitHub (ex.: `HerivaldoJr/Cursos-map`).
+2. Envie o conteúdo desta pasta `Cursos-map/`:
    - `.nojekyll`
    - `index.html`
    - `dados_demo.js` e `dados_demo.json`
